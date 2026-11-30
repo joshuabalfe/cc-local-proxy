@@ -94,8 +94,8 @@ their `content-encoding` header.
 1. Read the full request body. Claude Code request bodies are bounded JSON, so buffering the
    *request* is fine; only responses must stream.
 2. If the body parses as a JSON object with a string `model` field that starts with a configured
-   prefix, route to that provider. Prefixes are matched longest first, so `bl/` and `bl-test/` can
-   coexist.
+   prefix, route to that provider. Prefixes are matched longest first, so nested prefixes such as
+   `bl/` and `bl/fast/` can coexist: `bl/fast/qwen` goes to `bl/fast/`, `bl/qwen` to `bl/`.
 3. Otherwise, forward to Anthropic unchanged. This includes non-JSON bodies, empty bodies, `GET` and
    `HEAD` requests (Claude Code sends `HEAD /api/hello`), and models with no prefix.
 
@@ -197,12 +197,34 @@ auth = "x-api-key"
 key = { keychain = "cc-local-proxy-bl" }    # or: key = { env = "BL_API_KEY" }
 ```
 
-- Refuse to start if `listen` is not a loopback address.
-- Refuse to start if two providers share a prefix or a prefix doesn't end in `/`.
-- Keys are resolved once at startup. Keychain lookups run
-  `/usr/bin/security find-generic-password -s <service> -w`, which ships with macOS. If a key can't be
-  resolved, the proxy still starts. Requests for that provider then get the 500 error above, and a
-  warning is logged at startup.
+- The config is invalid if `listen` is not a loopback address, if two providers share a prefix, or
+  if a prefix doesn't end in `/`. See "Invalid config" below for what the proxy does then.
+- If the config file doesn't exist, the proxy runs with the defaults: it listens on
+  `127.0.0.1:8787`, has no providers and forwards everything to Anthropic. It logs a warning saying
+  where it looked.
+- Keys are looked up at startup and kept in memory once found. Keychain lookups run
+  `/usr/bin/security find-generic-password -s <service> -w`, which ships with macOS. If a lookup
+  fails, the proxy still starts and logs a warning. The Keychain may simply not be available yet,
+  for example if the login agent starts before it unlocks. So the proxy tries again the next time a
+  request for that provider arrives, at most once every 30 seconds per provider. Until a lookup
+  succeeds, those requests get the 500 error above.
+
+### Invalid config
+
+launchd restarts the proxy whenever it exits (`KeepAlive`). If an invalid config made it exit, it
+would restart every 10 seconds for ever and fill the log. So an invalid config doesn't exit:
+
+- The proxy logs the problems once, listens on `127.0.0.1:8787`, and stays up. It never uses a
+  non-loopback `listen` value from an invalid config.
+- Every request except `/health` gets a 500 in Anthropic's error shape saying the config is invalid
+  and to run `cc-local-proxy check`. Claude Code shows that message, so the cause is visible where
+  you are working.
+- `GET /health` returns `503` with `{"status":"config_invalid","errors":[...]}`.
+- After fixing the config, restart the proxy (see Running at login).
+
+Only failures the proxy can't serve through end the process with a non-zero exit, for example
+the listen port already being in use. launchd then retries every 10 seconds, which is the right
+behaviour for a port that may become free.
 - An inline literal key in the config is **not supported**, so a pasted config never carries a
   secret.
 
@@ -219,6 +241,7 @@ config is valid and every key resolves, 1 when the config is invalid, and 2 when
 but at least one key is missing.
 
 `GET /health` on the listen address returns `200` with `{"status":"ok"}` and is not forwarded.
+With an invalid config it returns `503` instead (see Invalid config).
 
 ## Running at login (launchd)
 
@@ -229,6 +252,8 @@ but at least one key is missing.
 - launchd doesn't expand `~` or `$HOME`, so `scripts/install-launchagent.sh` fills in absolute paths,
   writes the plist to `~/Library/LaunchAgents/`, creates the log folder, and loads it with
   `launchctl bootstrap gui/$(id -u)`. `scripts/uninstall-launchagent.sh` reverses it.
+- After changing the config, check it and then restart the agent:
+  `cc-local-proxy check && launchctl kickstart -k gui/$(id -u)/dev.cc-local-proxy`.
 - Environment-variable keys aren't visible to a launchd agent by default. The README recommends the
   Keychain for that reason, and explains the plist's `EnvironmentVariables` as the alternative.
 
@@ -258,10 +283,16 @@ The README documents:
     provider key added;
   - a server-sent-events response arrives in chunks before the upstream finishes;
   - a gzip-encoded upstream response passes through still compressed;
-  - an unreachable upstream gives the Anthropic-shaped 502.
+  - an unreachable upstream gives the Anthropic-shaped 502;
+  - with an invalid config, the proxy stays up on `127.0.0.1:8787`, answers requests with the
+    config error and `/health` with 503, and never binds a non-loopback address from that config;
+  - a key that fails to resolve at startup is looked up again on a later request, no more than
+    once per 30 seconds, and the provider works once it resolves.
+- Tests control time for the 30-second retry rather than sleeping.
 - Tests never touch the network or the real Keychain. The Keychain lookup sits behind a small
   interface that tests replace.
-- `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test` must pass before each commit.
+- `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` and `npm test` must pass before
+  each commit.
 
 ## Repository layout
 
@@ -273,7 +304,10 @@ config.example.toml
 launchd/cc-local-proxy.plist.template
 scripts/install-launchagent.sh, scripts/uninstall-launchagent.sh
 README.md            what it is, build, configure, run at login, use from Claude Code, add an adapter
-.gitignore           target/, config.toml
+AGENTS.md            rules for coding agents, and the cclp-<N> change numbering
+openspec/            specs and changes
+package.json         OpenSpec tooling only; tools/ holds its checks
+.gitignore           node_modules/, target/, config.toml
 LICENSE
 ```
 
@@ -287,6 +321,10 @@ LICENSE
 - The one-line request summary is logged for Anthropic traffic too, with no content.
 - A stream that fails part-way is closed and logged, with no attempt to inject an error event.
 - `check` exit codes: 0 all good, 1 invalid config, 2 a key missing.
+- An invalid config keeps the proxy running in an error state instead of exiting, so launchd
+  doesn't restart it in a loop.
+- A missing config file means defaults (Anthropic only), not an error.
+- A key that failed to resolve is retried on demand, at most every 30 seconds per provider.
 
 ## Left to the builder
 
