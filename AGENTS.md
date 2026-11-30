@@ -21,7 +21,7 @@ and follow it. When the user names a skill (for example `/openspec-propose`), us
 cargo fmt --check               # formatting
 cargo clippy -- -D warnings     # lints, warnings are errors
 cargo test                      # unit and integration tests
-node --test tools/*.test.mjs    # checks OpenSpec change numbering and scripts/claude-px.sh
+node --test tools/*.test.mjs    # checks OpenSpec change numbering
 tools/openspec validate --all   # checks every spec and change
 ```
 

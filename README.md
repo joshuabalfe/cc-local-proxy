@@ -208,7 +208,7 @@ needs Node 22.20 or newer; building and running the proxy doesn't need Node at a
 
 ```sh
 tools/openspec validate --all   # runs the pinned OpenSpec version through npx
-node --test tools/*.test.mjs    # checks OpenSpec change numbering and the claude-px launcher
+node --test tools/*.test.mjs    # checks OpenSpec change numbering
 ```
 
 ## Licence
