@@ -109,6 +109,10 @@ Things to know:
   then assumes a 1M-token context window, which is wrong for most local models. See
   [Claude Code's model configuration](https://code.claude.com/docs/en/model-config#correct-the-window-for-a-gateway-or-custom-model-id) for how to give
   it the real window, so it compacts at the right time.
+- **Only local clients are served.** The proxy refuses (403) any request with an `Origin` header or
+  a `Host` that isn't `127.0.0.1`, `localhost` or `[::1]`, so a web page you visit can't use the
+  proxy or your provider keys. Claude Code sends neither. If you put another tool in front of the
+  proxy, it must not add an `Origin` header.
 - **Subagents and background tasks stay on Anthropic.** Claude Code picks their models itself, so
   only your main conversation follows `/model`. The log's `route=` field shows where each request
   went.

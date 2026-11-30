@@ -23,7 +23,8 @@ use crate::config::{AuthStyle, Config, DEFAULT_LISTEN, Loaded};
 use crate::keys::{Clock, KeySource, ProviderKey, Secret};
 use crate::log::{LogSink, RequestLine, format_line};
 use crate::router::{
-    Provider, forward_headers, join_url, match_provider, parse_body, relay_headers, rewrite_model,
+    Provider, forward_headers, is_local_host, join_url, match_provider, parse_body, relay_headers,
+    rewrite_model,
 };
 
 type Body = UnsyncBoxBody<Bytes, io::Error>;
@@ -300,6 +301,25 @@ async fn handle(state: Arc<AppState>, req: Request<Incoming>) -> Response<Body> 
     dispatch(&state, req, log).await
 }
 
+/// A request is local if it has no `Origin` header (browsers add one to cross-origin requests;
+/// Claude Code sends none) and any `Host` header, or absolute-form target, names this machine.
+/// A missing `Host` is allowed, because a browser can't omit it.
+fn is_local_request<B>(req: &Request<B>) -> bool {
+    if req.headers().contains_key("origin") {
+        return false;
+    }
+    let host_ok = req
+        .headers()
+        .get_all("host")
+        .iter()
+        .all(|v| v.to_str().is_ok_and(is_local_host));
+    let target_ok = req
+        .uri()
+        .authority()
+        .is_none_or(|a| is_local_host(a.as_str()));
+    host_ok && target_ok
+}
+
 /// Finishes a response the proxy built itself: logs it now.
 fn finish(mut log: RequestLog, resp: Response<Body>) -> Response<Body> {
     log.status = resp.status().as_u16();
@@ -312,6 +332,16 @@ async fn dispatch(
     req: Request<Incoming>,
     mut log: RequestLog,
 ) -> Response<Body> {
+    // Before anything else, in every state: only local clients are served.
+    if !is_local_request(&req) {
+        log.route = "refused".into();
+        let resp = error_response(
+            StatusCode::FORBIDDEN,
+            "refused: this proxy only serves local clients, not web pages or other hostnames",
+        );
+        return finish(log, resp);
+    }
+
     if req.method() == Method::GET && req.uri().path() == "/health" {
         log.route = "health".into();
         return finish(log, health(state));

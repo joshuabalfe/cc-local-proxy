@@ -66,6 +66,37 @@ pub fn join_url(base: &str, path_and_query: &str) -> String {
     }
 }
 
+/// Whether a `Host` header value (or a URI authority) names this machine: `127.0.0.1`,
+/// `localhost` or `[::1]`, with an optional numeric port. Anything else, including names that
+/// merely start with these, is a rebound or foreign hostname.
+pub fn is_local_host(value: &str) -> bool {
+    // Split `host[:port]`, where an IPv6 host is written in brackets.
+    let (host, port) = if let Some(rest) = value.strip_prefix('[') {
+        let Some((inside, after)) = rest.split_once(']') else {
+            return false;
+        };
+        let port = match after {
+            "" => None,
+            _ => match after.strip_prefix(':') {
+                Some(port) => Some(port),
+                None => return false,
+            },
+        };
+        (&value[..inside.len() + 2], port)
+    } else {
+        match value.rsplit_once(':') {
+            Some((host, port)) => (host, Some(port)),
+            None => (value, None),
+        }
+    };
+    let port_ok =
+        port.is_none_or(|p| (1..=5).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_digit()));
+    port_ok
+        && ["127.0.0.1", "localhost", "[::1]"]
+            .iter()
+            .any(|h| host.eq_ignore_ascii_case(h))
+}
+
 const HOP_BY_HOP: &[&str] = &[
     "connection",
     "keep-alive",
@@ -128,6 +159,47 @@ pub fn relay_headers(upstream: &HeaderMap) -> HeaderMap {
 mod tests {
     use super::*;
     use crate::adapters::DEFAULT_ALLOWED;
+
+    #[test]
+    fn local_hosts() {
+        for ok in [
+            "127.0.0.1",
+            "127.0.0.1:8787",
+            "localhost",
+            "localhost:8787",
+            "LOCALHOST:1",
+            "LocalHost",
+            "[::1]",
+            "[::1]:8787",
+        ] {
+            assert!(is_local_host(ok), "{ok}");
+        }
+        for bad in [
+            "",
+            "example.com",
+            "example.com:8787",
+            "127.0.0.1.example.com",
+            "localhost.example.com:8787",
+            "xlocalhost",
+            "0.0.0.0:8787",
+            "127.0.0.2",
+            "127.0.0.1:",
+            "127.0.0.1:80x",
+            "127.0.0.1:123456",
+            "localhost:8787:1",
+            "[::1",
+            "[::1]x",
+            "[::1]:",
+            "[::2]:8787",
+            "[::1]:8787/",
+            "user@127.0.0.1",
+            "127.0.0.1@example.com",
+            "127.0.0.1 ",
+            " localhost",
+        ] {
+            assert!(!is_local_host(bad), "{bad:?}");
+        }
+    }
 
     fn provider(prefix: &str) -> Provider {
         Provider {

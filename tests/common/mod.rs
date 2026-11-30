@@ -282,3 +282,14 @@ pub fn anthropic_at(url: &str) -> String {
 pub async fn json_body(resp: reqwest::Response) -> serde_json::Value {
     serde_json::from_str(&resp.text().await.unwrap()).expect("the response is JSON")
 }
+
+/// Sends hand-written HTTP/1.x text and returns everything the proxy replies with. For requests a
+/// normal client library won't make, such as one with no `Host` or `Accept` header.
+pub async fn raw_request(addr: SocketAddr, request: &str) -> String {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+    stream.write_all(request.as_bytes()).await.unwrap();
+    let mut out = Vec::new();
+    let _ = tokio::time::timeout(Duration::from_secs(5), stream.read_to_end(&mut out)).await;
+    String::from_utf8_lossy(&out).into_owned()
+}
