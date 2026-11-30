@@ -7,6 +7,7 @@
 # The proxy is expected at http://127.0.0.1:8787. If your config sets another `listen` address,
 # set CLAUDE_PX_URL to match, for example CLAUDE_PX_URL=http://127.0.0.1:9000.
 url=${CLAUDE_PX_URL:-http://127.0.0.1:8787}
+url=${url%/}
 code=$(curl -s -m 2 -o /dev/null -w '%{http_code}' "$url/health")
 case $code in
     200)
@@ -18,7 +19,7 @@ case $code in
         ;;
     *)
         echo "claude-px: the proxy isn't answering on $url." >&2
-        echo "Try: launchctl kickstart -k gui/$(id -u)/dev.cc-local-proxy" >&2
+        echo "Start it (cc-local-proxy), or restart the login agent: launchctl kickstart -k gui/$(id -u)/dev.cc-local-proxy" >&2
         exit 1
         ;;
 esac
