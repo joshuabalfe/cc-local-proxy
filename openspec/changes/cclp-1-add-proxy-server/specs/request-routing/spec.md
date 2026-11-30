@@ -63,11 +63,20 @@ path the base URL already has.
 - **WHEN** a routed request is `POST /v1/messages?beta=true`
 - **THEN** it is sent to `https://host/apps/anthropic/v1/messages?beta=true`
 
-### Requirement: Never send Anthropic credentials to another provider
+### Requirement: Forward only allowed headers to other providers
 
-Before forwarding to any provider other than Anthropic, the proxy SHALL remove `authorization`,
-`x-api-key` and `cookie`, and SHALL remove `anthropic-beta` unless that provider's adapter keeps it.
-It SHALL then add the provider's own credentials, if it has a key.
+For a provider other than Anthropic, the proxy SHALL forward only the request headers its adapter
+allows, by default `content-type`, `accept`, `accept-encoding` and `anthropic-version`, and drop
+every other header, including ones Claude Code adds in future. It SHALL then add the provider's own
+credentials if it has a key.
+
+#### Scenario: Identifying headers don't reach a provider
+
+- **GIVEN** a provider with prefix `local/`
+- **WHEN** a request for `local/qwen3-coder` carries `x-claude-code-session-id`, `x-stainless-os`,
+  `x-app`, `user-agent`, `anthropic-beta` and an unknown `x-new-header`
+- **THEN** the provider receives none of those headers
+- **AND** it receives `content-type` and `anthropic-version` as sent
 
 #### Scenario: Credentials swapped for a cloud provider
 

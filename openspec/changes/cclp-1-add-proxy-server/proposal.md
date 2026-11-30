@@ -16,8 +16,9 @@ kept and reused.
   provider, with the prefix stripped. Anything without a matching prefix goes to Anthropic byte for
   byte.
 - Stream responses through as they arrive.
-- Remove Anthropic credentials and Anthropic-only headers before forwarding to any other provider,
-  and add that provider's own key.
+- Forward only a short list of allowed headers to any provider other than Anthropic, so Claude
+  Code's credentials, session ID and machine details never reach it, and add that provider's own
+  key.
 - Add four built-in adapters: `anthropic` (the fallback), `ollama`, `lmstudio` and the generic
   `anthropic-compatible`, behind an adapter interface that leaves room for a translating adapter
   later.

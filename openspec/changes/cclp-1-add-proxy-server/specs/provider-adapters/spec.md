@@ -60,6 +60,17 @@ default to `x-api-key`. `ollama` and `lmstudio` SHALL default to sending no cred
 - **WHEN** a request is routed to it
 - **THEN** it carries no `authorization` or `x-api-key` header
 
+### Requirement: Adapters choose which headers to forward
+
+Every adapter other than `anthropic` SHALL forward the default allowed headers (`content-type`,
+`accept`, `accept-encoding`, `anthropic-version`). An adapter MAY allow more for a provider known
+to need them, for example `anthropic-beta`. None of the built-in adapters allows more.
+
+#### Scenario: Built-in adapters use the default list
+
+- **WHEN** a request is routed to an `ollama`, `lmstudio` or `anthropic-compatible` provider
+- **THEN** the only incoming headers it receives are those on the default allowed list
+
 ### Requirement: Anthropic adapter changes nothing
 
 The `anthropic` adapter SHALL add, remove and rewrite nothing beyond the `host` header and

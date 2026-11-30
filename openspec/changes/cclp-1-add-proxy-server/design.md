@@ -10,9 +10,15 @@ The proof of concept established three facts the design relies on:
 
 - Claude Code sends its Anthropic login headers to `ANTHROPIC_BASE_URL`, and Anthropic accepts them
   when they arrive through a pass-through proxy.
-- Claude Code accepts arbitrary model names such as `bl/qwen3.8-max` in `/model` and `--model`, and
-  sends them verbatim in the request body. It warns that it doesn't recognise the name and assumes a
-  1M-token context window.
+- Claude Code accepts arbitrary model names such as `bl/qwen3.8-max` in `--model`, and sends them
+  verbatim in the request body. It warns that it doesn't recognise the name and assumes a 1M-token
+  context window. Only `--model` in one-off (`-p`) runs has been tested. Switching with `/model` in an
+  interactive session is expected to behave the same, and task 8.2 checks it.
+- Claude Code 2.1.326 sends, besides its credentials and `anthropic-beta`, a session ID
+  (`x-claude-code-session-id`), machine and runtime details (`x-stainless-os`, `-arch`, `-runtime`,
+  `-runtime-version`, `-package-version`, `-lang`, `-retry-count`, `-timeout`), and `x-app`,
+  `user-agent` and `anthropic-dangerous-direct-browser-access`. That's why other providers get an
+  allowed list of headers rather than a list of headers to remove.
 - Removing `anthropic-beta` before forwarding to a non-Anthropic provider was enough for the Token
   Plan endpoint to accept Claude Code's requests, including tool calls.
 
@@ -75,7 +81,7 @@ unless it removes real complexity. Arguments are parsed by hand, since there are
 5. For a routed request, the router sets `model` to the stripped name and re-serialises the JSON.
    `serde_json`'s default map sorts keys, which changes their order; providers other than Anthropic
    don't depend on it.
-6. The adapter prepares the outgoing request: URL, removed headers and auth.
+6. The adapter prepares the outgoing request: URL, allowed headers and auth.
 7. reqwest sends it. The response status and headers are copied, minus hop-by-hop headers, and the
    body is relayed chunk by chunk as a hyper streaming body.
 
@@ -89,15 +95,19 @@ trait Adapter: Send + Sync {
     fn name(&self) -> &'static str;
     fn default_url(&self) -> Option<&'static str>;
     fn default_auth(&self) -> AuthStyle;                       // None, XApiKey, Bearer
-    fn strip_headers(&self) -> &'static [&'static str] { DEFAULT_STRIP }
+    // Incoming headers to forward. Everything else is dropped.
+    fn allowed_headers(&self) -> HeaderPolicy { HeaderPolicy::Allow(DEFAULT_ALLOWED) }
     // Room for a translating adapter later. The defaults pass bytes through unchanged.
     fn transform_request(&self, body: Bytes) -> Result<Bytes, ProxyError> { Ok(body) }
     fn transform_response(&self, resp: UpstreamResponse) -> UpstreamResponse { resp }
 }
 ```
 
-The exact signatures are the builder's call. What matters is that the routing core calls only the
-trait. The `anthropic` adapter overrides `strip_headers` to remove nothing.
+`DEFAULT_ALLOWED` is `content-type`, `accept`, `accept-encoding` and `anthropic-version`. The
+`anthropic` adapter overrides `allowed_headers` with `HeaderPolicy::All`, forwarding every header
+except `host` and hop-by-hop headers. The exact signatures are the builder's call. What matters is
+that the routing core calls only the trait, and that a header a future Claude Code version adds is
+dropped for every provider except Anthropic.
 
 ### Keys
 
@@ -115,7 +125,9 @@ trait. The `anthropic` adapter overrides `strip_headers` to remove nothing.
 
 Validation collects every problem rather than stopping at the first, so `check`, the startup log and
 `/health` can all list them together. Each error names the provider by its prefix and never
-includes a key value. With an invalid config, the server binds the default `127.0.0.1:8787`.
+includes a key value. With an invalid config, the server binds the config's `listen` address when
+that parses and is loopback, so Claude Code keeps reaching it at the address it was given, and the
+default `127.0.0.1:8787` otherwise.
 
 ### Logging
 
@@ -145,7 +157,7 @@ streamed replies are normal.
 
 ### Testing
 
-- Unit tests sit beside the code: prefix matching, model rewriting, URL joining, header stripping
+- Unit tests sit beside the code: prefix matching, model rewriting, URL joining, allowed headers
   per adapter, config validation, key retry timing with a fake clock, and the log line format.
 - Integration tests in `tests/` start the proxy in-process on a random port, against fake upstreams
   that are small hyper servers on random ports. They cover the scenarios in the routing and config
@@ -175,8 +187,11 @@ The module split is a starting point; the builder may adjust it.
 ## Risks / Trade-offs
 
 - **Claude Code changes what it sends** (new headers, betas, endpoints) → The Anthropic route is pure
-  pass-through, so it keeps working. Non-Anthropic providers may reject new betas, which is why
-  `anthropic-beta` is stripped by default.
+  pass-through, so it keeps working. Other providers only ever get the allowed headers, so a new
+  header can neither break them nor leak to them.
+- **A provider needs a header that isn't on the allowed list** → Its adapter allows it explicitly.
+  None of the built-in adapters needs one: the Token Plan endpoint accepted Claude Code's requests
+  without `anthropic-beta`, and Ollama and LM Studio need no Claude Code-specific headers.
 - **LM Studio's Anthropic-compatible path differs from Ollama's** → Confirm it against LM Studio's
   documentation when building the adapter. The adapter's default URL is the only thing that changes.
 - **Switching from Claude to another model mid-conversation sends Claude's thinking blocks** to that

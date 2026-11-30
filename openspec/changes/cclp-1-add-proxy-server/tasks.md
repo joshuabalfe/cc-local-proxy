@@ -39,9 +39,9 @@
       `transform_request` and `transform_response`. Verify a unit test shows the defaults return
       their input unchanged
 - [ ] 3.2 Add the `anthropic`, `ollama`, `lmstudio` and `anthropic-compatible` adapters, with
-      default URLs and auth from the provider-adapters spec. Confirm LM Studio's
+      default URLs, auth and allowed headers from the provider-adapters spec. Confirm LM Studio's
       Anthropic-compatible path from its documentation and record it in the adapter. Verify unit
-      tests for each adapter's default URL, auth style and stripped headers
+      tests for each adapter's default URL, auth style and allowed headers
 - [ ] 3.3 Add a README section on adding an adapter, and verify it names every file and line that
       a new adapter touches
 
@@ -51,10 +51,12 @@
       request to Anthropic untouched with streamed responses. Verify integration tests against a
       fake Anthropic: identical body bytes and credentials, `HEAD /api/hello` and a non-JSON body
       pass through, `/health` returns 200 without reaching upstream
-- [ ] 4.2 Add prefix routing with the longest match, model stripping, URL joining, header stripping
-      and adapter auth. Verify integration tests for the routing scenarios: prefixed model, longest
-      prefix, stripped model with other fields kept, base URL with a path, credentials swapped,
-      and the local provider receiving no credentials
+- [ ] 4.2 Add prefix routing with the longest match, model stripping, URL joining, the allowed
+      header list and adapter auth. Verify integration tests for the routing scenarios: prefixed
+      model, longest prefix, stripped model with other fields kept, base URL with a path,
+      identifying headers dropped (session ID, `x-stainless-*`, `x-app`, `user-agent`,
+      `anthropic-beta` and an unknown header), credentials swapped, and the local provider
+      receiving no credentials
 - [ ] 4.3 Verify streaming and encoding: an integration test where a fake upstream sends
       server-sent events with pauses, and the client receives the first chunk before the upstream
       finishes; and a test where a gzip response arrives with the same bytes and
@@ -62,10 +64,11 @@
 - [ ] 4.4 Add the proxy's own errors: an Anthropic-shaped 502 for an unreachable upstream, 500 for
       a missing key, upstream errors passed through, and a stream that fails part-way ending with a
       log line. Verify one integration test per scenario
-- [ ] 4.5 Add the invalid-config state: bind `127.0.0.1:8787`, answer requests with the config
-      error and `/health` with 503 and the error list, and log the errors once. Verify integration
-      tests for a duplicate prefix and for an invalid config with `listen = "0.0.0.0:9999"`, which
-      must bind only `127.0.0.1:8787`
+- [ ] 4.5 Add the invalid-config state: bind the config's `listen` if it's readable and loopback,
+      otherwise `127.0.0.1:8787`; answer requests with the config error and `/health` with 503 and
+      the error list; and log the errors once. Verify integration tests for a duplicate prefix with
+      `listen = "127.0.0.1:<port>"`, which must keep that port, and for an invalid config with
+      `listen = "0.0.0.0:9999"`, which must bind only `127.0.0.1:8787`
 - [ ] 4.6 Add the one-line request log. Verify a unit test of the format, and an integration test
       that checks a routed request's line holds the time, method, path without query, model, route,
       status and duration, and no header value, body content or key
@@ -113,8 +116,10 @@
       `node --test tools/*.test.mjs` and `tools/openspec validate --all --strict`, and verify all
       pass
 - [ ] 8.2 With the agent installed, run `claude -p` through the proxy once with an Anthropic model
-      and once with a provider prefix, and verify both answer and the log shows both routes. A
-      local fake upstream may stand in for a real provider
+      and once with a provider prefix, and verify both answer and the log shows both routes. Then
+      start an interactive `claude` session through the proxy, switch with `/model <prefix><model>`
+      and back with `/model opus`, and verify each turn goes to the expected route. A local fake
+      upstream may stand in for a real provider
 - [ ] 8.3 Search the whole diff for keys, personal or employer details and user-specific paths, and
       verify none are present
 

@@ -93,9 +93,10 @@ seconds per provider. Until it resolves, those requests SHALL get the missing-ke
 
 ### Requirement: Invalid config keeps the proxy up
 
-When the config is invalid, the proxy SHALL log every problem once, listen on `127.0.0.1:8787`, and
-stay running. It SHALL answer every request except `/health` with status 500 and an Anthropic-shaped
-error that says the config is invalid and to run `cc-local-proxy check`.
+When the config is invalid, the proxy SHALL log every problem once and stay running. It SHALL listen
+on the config's `listen` address if that is readable and loopback, and on `127.0.0.1:8787`
+otherwise. It SHALL answer every request except `/health` with status 500 and an Anthropic-shaped
+error telling the user to run `cc-local-proxy check`.
 
 #### Scenario: Request with an invalid config
 
@@ -103,6 +104,12 @@ error that says the config is invalid and to run `cc-local-proxy check`.
 - **WHEN** Claude Code sends a request through the proxy
 - **THEN** it gets status 500 with a message telling the user to run `cc-local-proxy check`
 - **AND** the proxy keeps running
+
+#### Scenario: Invalid config keeps a valid listen address
+
+- **GIVEN** a config with `listen = "127.0.0.1:9000"` and a duplicate prefix
+- **WHEN** the proxy starts
+- **THEN** it listens on `127.0.0.1:9000` and answers requests there with the config error
 
 #### Scenario: Invalid config never opens a non-loopback port
 
