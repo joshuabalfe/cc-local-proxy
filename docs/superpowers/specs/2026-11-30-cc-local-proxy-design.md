@@ -291,8 +291,8 @@ The README documents:
 - Tests control time for the 30-second retry rather than sleeping.
 - Tests never touch the network or the real Keychain. The Keychain lookup sits behind a small
   interface that tests replace.
-- `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` and `npm test` must pass before
-  each commit.
+- `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` and
+  `node --test tools/*.test.mjs` must pass before each commit.
 
 ## Repository layout
 
@@ -306,8 +306,8 @@ scripts/install-launchagent.sh, scripts/uninstall-launchagent.sh
 README.md            what it is, build, configure, run at login, use from Claude Code, add an adapter
 AGENTS.md            rules for coding agents, and the cclp-<N> change numbering
 openspec/            specs and changes
-package.json         OpenSpec tooling only; tools/ holds its checks
-.gitignore           node_modules/, target/, config.toml
+tools/               tools/openspec (pinned OpenSpec through npx) and the numbering check
+.gitignore           target/, config.toml
 LICENSE
 ```
 

@@ -17,21 +17,22 @@ and follow it. When the user names a skill (for example `/openspec-propose`), us
 ## Commands
 
 ```sh
-npm test                    # checks OpenSpec change numbering
-npm run validate            # openspec validate --all
+node --test tools/*.test.mjs    # checks OpenSpec change numbering
+tools/openspec validate --all   # checks every spec and change
 ```
 
 The proxy itself is Rust. Once it exists, run `cargo fmt --check`, `cargo clippy -- -D warnings`,
-`cargo test` and `npm test` before every commit.
+`cargo test` and `node --test tools/*.test.mjs` before every commit.
 
 ## Rules
 
 - **This repository is public.** Never commit keys, tokens, personal details, employer details or
   user-specific file paths, including in examples, tests, fixtures and captured logs.
 - **No runtime dependencies.** The proxy ships as one Rust binary. Small, standard compile-time
-  crates are fine. Node is used only for OpenSpec tooling.
-- **Pin dependency versions exactly** (`=x.y.z` in `Cargo.toml`, exact versions in
-  `package.json`), commit the lock files, and check the current release before adding or upgrading
+  crates are fine. Node (22.20 or newer) is assumed to be installed and is used only for
+  OpenSpec tooling. The repo has no `package.json`.
+- **Pin dependency versions exactly** (`=x.y.z` in `Cargo.toml`, and the OpenSpec version in
+  `tools/openspec`), commit `Cargo.lock`, and check the current release before adding or upgrading
   one.
 - **Leave Anthropic traffic alone.** Requests with no matching prefix pass through byte for byte,
   and only a one-line summary of them is logged.
@@ -53,8 +54,8 @@ To propose one, take N as one more than the highest number already taken, counti
 
 Open the pull request, as a draft if it isn't ready, as soon as you take a number, so the next
 change sees it. Never reuse or renumber a change. If two changes still end up with the same
-number, the one merged second takes the next free number and renames its change. `npm test` fails
-on an unnumbered change or a reused number.
+number, the one merged second takes the next free number and renames its change.
+`node --test tools/*.test.mjs` fails on an unnumbered change or a reused number.
 
 Name a branch that works on a change after the change, `cclp-<N>-<name>`, so the remote branch
 says which spec it is for. Add a suffix when one change needs several branches, for example
@@ -75,5 +76,5 @@ For anything beyond a small fix, use the skills in `.agents/skills/`:
 | `openspec-sync-specs`     | merge a change's delta specs into `openspec/specs/` |
 | `openspec-archive-change` | archive a finished change                           |
 
-The CLI is a pinned dev dependency. Where a skill runs `openspec …`, use `npx openspec …`.
-`npx openspec validate --all` checks every spec and change.
+`tools/openspec` runs the pinned OpenSpec CLI through `npx`. Where a skill runs `openspec …`, use
+`tools/openspec …`. `tools/openspec validate --all` checks every spec and change.

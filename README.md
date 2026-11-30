@@ -22,13 +22,12 @@ written in Rust, ship as one binary with no runtime dependencies, and run at log
 ## Contributing
 
 Changes are planned with [OpenSpec](https://github.com/Fission-AI/OpenSpec) and numbered
-`cclp-<N>`. See [AGENTS.md](AGENTS.md) for the rules and the numbering. The tooling needs
-Node 22.20 or newer:
+`cclp-<N>`. See [AGENTS.md](AGENTS.md) for the rules and the numbering. The planning tooling
+needs Node 22.20 or newer; building and running the proxy doesn't need Node at all.
 
 ```sh
-npm ci
-npm test            # checks OpenSpec change numbering
-npm run validate    # openspec validate --all
+tools/openspec validate --all   # runs the pinned OpenSpec version through npx
+node --test tools/*.test.mjs    # checks OpenSpec change numbering
 ```
 
 ## Licence
