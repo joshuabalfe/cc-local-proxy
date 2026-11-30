@@ -72,7 +72,7 @@
 - [x] 4.6 Add the one-line request log. Verify a unit test of the format, and an integration test
       that checks a routed request's line holds the time, method, path without query, model, route,
       status and duration, and no header value, body content or key
-- [ ] 4.7 Add a README section on using the proxy from Claude Code:
+- [x] 4.7 Add a README section on using the proxy from Claude Code:
       `ANTHROPIC_BASE_URL=http://127.0.0.1:8787 claude`, `/model <prefix><model>`, the 1M-token
       context-window warning with a link to Claude Code's docs, subagents and background tasks
       staying on Anthropic, and thinking blocks after a mid-conversation switch. Verify the commands
@@ -80,13 +80,13 @@
 
 ## 5. Command line
 
-- [ ] 5.1 Add argument handling for `cc-local-proxy [--config <path>]`, `check [--config <path>]`
+- [x] 5.1 Add argument handling for `cc-local-proxy [--config <path>]`, `check [--config <path>]`
       and `--version`, with a usage message for anything else. Verify tests for each form and for
       `--version` printing `cc-local-proxy <version>`
-- [ ] 5.2 Implement `check`, reporting every config error and each provider's key as found or
+- [x] 5.2 Implement `check`, reporting every config error and each provider's key as found or
       missing, and exiting with 0, 1 or 2. Verify tests for all three exit codes, and that output
       with resolved keys contains no key value
-- [ ] 5.3 Exit with a non-zero status and a clear message when the listen port is in use. Verify an
+- [x] 5.3 Exit with a non-zero status and a clear message when the listen port is in use. Verify an
       integration test that occupies the port first
 
 ## 6. Running at login

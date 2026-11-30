@@ -2,6 +2,7 @@
 //! behaviour and `README.md` for how to use it.
 
 pub mod adapters;
+pub mod cli;
 pub mod config;
 pub mod keys;
 pub mod log;
