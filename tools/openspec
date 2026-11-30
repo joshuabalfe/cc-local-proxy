@@ -1,0 +1,4 @@
+#!/bin/sh
+# Runs the pinned OpenSpec CLI. Needs Node 22.20 or newer; nothing is installed in the repo.
+# To upgrade OpenSpec, change the version here and rerun `tools/openspec update`.
+exec npx --yes @fission-ai/openspec@2.2.0 "$@"

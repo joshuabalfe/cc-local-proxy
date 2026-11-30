@@ -1,0 +1,45 @@
+schema: spec-driven
+
+context: |
+  This is a public repository. No keys, tokens, personal details, employer details or
+  user-specific file paths in any artifact, example, test or fixture.
+  The proxy is Rust and ships as one binary with no runtime dependencies. Compile-time crates
+  are pinned exactly in Cargo.toml and Cargo.lock is committed. Node is used only for OpenSpec
+  tooling, run through tools/openspec; the repo has no package.json.
+  Every provider speaks the Anthropic Messages API; there is no OpenAI translation.
+  Traffic to Anthropic passes through unchanged and only its one-line summary is logged.
+  Tasks end with cargo fmt --check, cargo clippy -- -D warnings, cargo test and
+  node --test tools/*.test.mjs passing.
+  Change names are cclp-<N>-<kebab-name>: N is one more than the highest number on main or in an
+  open pull request (see AGENTS.md).
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
