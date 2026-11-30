@@ -89,7 +89,6 @@ async fn a_rebound_hostname_is_refused() {
         format!("127.0.0.1.example.com:{port}"),
         format!("localhost.example.com:{port}"),
         format!("0.0.0.0:{port}"),
-        format!("127.0.0.2:{port}"),
         format!("localhost:{port}x"),
     ] {
         let resp = client()
@@ -115,6 +114,9 @@ async fn loopback_hostnames_are_served() {
         format!("localhost:{port}"),
         format!("LocalHost:{port}"),
         format!("[::1]:{port}"),
+        format!("127.0.0.2:{port}"),
+        format!("127.255.255.254:{port}"),
+        format!("[0:0:0:0:0:0:0:1]:{port}"),
         "127.0.0.1".to_string(),
         "localhost".to_string(),
     ] {
@@ -231,4 +233,21 @@ async fn a_request_with_no_accept_reaches_anthropic_with_only_the_client_default
             "unexpected header {name}"
         );
     }
+}
+
+#[tokio::test]
+async fn a_config_listening_on_another_loopback_address_is_served_on_its_own_host() {
+    // `[::1]` is the loopback address macOS binds besides 127.0.0.1.
+    let cloud = FakeUpstream::ok().await;
+    let text = format!("listen = \"[::1]:0\"\n{}", provider_with_key(&cloud));
+    let Ok(proxy) = start_loaded(cc_local_proxy::config::parse(&text), keys()).await else {
+        return; // no IPv6 loopback on this machine
+    };
+    let resp = client()
+        .post(format!("http://[::1]:{}/v1/messages", proxy.addr.port()))
+        .body(body())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), 200);
 }

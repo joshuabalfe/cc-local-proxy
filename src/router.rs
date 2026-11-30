@@ -1,6 +1,7 @@
 //! The pure parts of routing: which provider a model belongs to, how the body, URL and headers are
 //! rewritten. Nothing here does I/O.
 
+use std::net::{Ipv4Addr, Ipv6Addr};
 use std::sync::Arc;
 
 use hyper::http::HeaderMap;
@@ -66,9 +67,11 @@ pub fn join_url(base: &str, path_and_query: &str) -> String {
     }
 }
 
-/// Whether a `Host` header value (or a URI authority) names this machine: `127.0.0.1`,
-/// `localhost` or `[::1]`, with an optional numeric port. Anything else, including names that
-/// merely start with these, is a rebound or foreign hostname.
+/// Whether a `Host` header value (or a URI authority) names this machine: `localhost`, or a
+/// loopback IP address written out (`127.0.0.1` or anything else in 127.0.0.0/8, `[::1]`), with an
+/// optional numeric port. Any other name, including ones that merely start with these, is a rebound
+/// or foreign hostname. Rebinding needs a hostname, so accepting every loopback literal is safe, and
+/// it matches config validation, which allows any loopback `listen`.
 pub fn is_local_host(value: &str) -> bool {
     // Split `host[:port]`, where an IPv6 host is written in brackets.
     let (host, port) = if let Some(rest) = value.strip_prefix('[') {
@@ -82,19 +85,20 @@ pub fn is_local_host(value: &str) -> bool {
                 None => return false,
             },
         };
-        (&value[..inside.len() + 2], port)
+        return port_ok(port) && inside.parse::<Ipv6Addr>().is_ok_and(|ip| ip.is_loopback());
     } else {
         match value.rsplit_once(':') {
             Some((host, port)) => (host, Some(port)),
             None => (value, None),
         }
     };
-    let port_ok =
-        port.is_none_or(|p| (1..=5).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_digit()));
-    port_ok
-        && ["127.0.0.1", "localhost", "[::1]"]
-            .iter()
-            .any(|h| host.eq_ignore_ascii_case(h))
+    port_ok(port)
+        && (host.eq_ignore_ascii_case("localhost")
+            || host.parse::<Ipv4Addr>().is_ok_and(|ip| ip.is_loopback()))
+}
+
+fn port_ok(port: Option<&str>) -> bool {
+    port.is_none_or(|p| (1..=5).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_digit()))
 }
 
 const HOP_BY_HOP: &[&str] = &[
@@ -171,6 +175,9 @@ mod tests {
             "LocalHost",
             "[::1]",
             "[::1]:8787",
+            "127.0.0.2",
+            "127.255.255.254:80",
+            "[0:0:0:0:0:0:0:1]:8787",
         ] {
             assert!(is_local_host(ok), "{ok}");
         }
@@ -182,7 +189,6 @@ mod tests {
             "localhost.example.com:8787",
             "xlocalhost",
             "0.0.0.0:8787",
-            "127.0.0.2",
             "127.0.0.1:",
             "127.0.0.1:80x",
             "127.0.0.1:123456",

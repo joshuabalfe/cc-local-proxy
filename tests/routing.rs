@@ -580,3 +580,85 @@ async fn the_anthropic_route_logs_only_a_summary_too() {
         assert!(!everything.contains(forbidden), "{everything}");
     }
 }
+
+// ---- 4.11: a prefix alone is not a model ----
+
+#[tokio::test]
+async fn a_model_that_is_only_a_prefix_is_rejected() {
+    let cloud = FakeUpstream::ok().await;
+    let config = provider_config(
+        "bl/",
+        "anthropic-compatible",
+        &cloud.url(),
+        "key = { keychain = \"test-bl\" }",
+    );
+    let proxy = start_proxy(
+        &config,
+        MapKeys::new(&[("test-bl", "provider-key-for-tests")]),
+    )
+    .await;
+    let resp = post_model(&proxy, "bl/").await;
+    assert_eq!(resp.status(), 400);
+    let body: Value = json_body(resp).await;
+    assert_error_shape(&body, "bl/");
+    assert!(
+        body["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("model name")
+    );
+    assert!(cloud.recorded().is_empty());
+    proxy
+        .request_log(|l| l.contains("route=bl/") && l.contains("status=400"))
+        .await;
+}
+
+// ---- 4.12: a key lookup that panics ----
+
+#[tokio::test]
+async fn a_key_lookup_that_panics_is_reported_as_such_and_rate_limited() {
+    use std::time::Duration;
+    let cloud = FakeUpstream::ok().await;
+    let config = provider_config(
+        "bl/",
+        "anthropic-compatible",
+        &cloud.url(),
+        "key = { keychain = \"test-bl\" }",
+    );
+    let keys = SwitchableKeys::new(KeyMode::NotFound);
+    let clock = ManualClock::new();
+    let proxy = start_proxy_with_clock(&config, keys.clone(), clock.clone()).await;
+    assert_eq!(keys.lookups(), 1); // at startup
+
+    keys.set(KeyMode::Panic);
+    clock.advance(Duration::from_secs(31));
+    let resp = post_model(&proxy, "bl/qwen").await;
+    assert_eq!(resp.status(), 500);
+    let body: Value = json_body(resp).await;
+    let message = body["error"]["message"].as_str().unwrap();
+    assert!(message.contains("unexpectedly"), "{message}");
+    assert!(!message.contains("no key"), "{message}");
+    assert_eq!(keys.lookups(), 2);
+    assert!(
+        proxy
+            .log_lines()
+            .iter()
+            .any(|l| l.contains("key lookup") && l.contains("bl/")),
+        "{:?}",
+        proxy.log_lines()
+    );
+
+    // Even a lookup that panics counts as an attempt, so it isn't retried on every request.
+    post_model(&proxy, "bl/qwen").await;
+    post_model(&proxy, "bl/qwen").await;
+    assert_eq!(keys.lookups(), 2);
+
+    // Once the source recovers and 30 seconds pass, the key is found.
+    keys.set(KeyMode::Found);
+    clock.advance(Duration::from_secs(31));
+    assert_eq!(post_model(&proxy, "bl/qwen").await.status(), 200);
+    assert_eq!(
+        cloud.only_request().header("x-api-key"),
+        Some("provider-key-for-tests")
+    );
+}

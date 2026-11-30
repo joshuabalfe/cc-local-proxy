@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use cc_local_proxy::config::{self, Loaded};
-use cc_local_proxy::keys::{KeyError, KeyRef, KeySource, Secret, SystemClock};
+use cc_local_proxy::keys::{Clock, KeyError, KeyRef, KeySource, Secret, SystemClock};
 use cc_local_proxy::log::LogSink;
 use cc_local_proxy::server;
 use futures_util::stream;
@@ -292,4 +292,85 @@ pub async fn raw_request(addr: SocketAddr, request: &str) -> String {
     let mut out = Vec::new();
     let _ = tokio::time::timeout(Duration::from_secs(5), stream.read_to_end(&mut out)).await;
     String::from_utf8_lossy(&out).into_owned()
+}
+
+/// A clock the test moves by hand.
+pub struct ManualClock(Mutex<Duration>);
+
+impl ManualClock {
+    pub fn new() -> Arc<Self> {
+        Arc::new(ManualClock(Mutex::new(Duration::ZERO)))
+    }
+
+    pub fn advance(&self, by: Duration) {
+        *self.0.lock().unwrap() += by;
+    }
+}
+
+impl Clock for ManualClock {
+    fn now(&self) -> Duration {
+        *self.0.lock().unwrap()
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum KeyMode {
+    Found,
+    NotFound,
+    Panic,
+}
+
+/// A key source whose behaviour the test switches, and which counts lookups.
+pub struct SwitchableKeys {
+    pub mode: Mutex<KeyMode>,
+    pub lookups: std::sync::atomic::AtomicUsize,
+}
+
+impl SwitchableKeys {
+    pub fn new(mode: KeyMode) -> Arc<Self> {
+        Arc::new(SwitchableKeys {
+            mode: Mutex::new(mode),
+            lookups: std::sync::atomic::AtomicUsize::new(0),
+        })
+    }
+
+    pub fn set(&self, mode: KeyMode) {
+        *self.mode.lock().unwrap() = mode;
+    }
+
+    pub fn lookups(&self) -> usize {
+        self.lookups.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+impl KeySource for SwitchableKeys {
+    fn lookup(&self, _key: &KeyRef) -> Result<Secret, KeyError> {
+        self.lookups
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        // Copy the mode out first, so a panic below doesn't poison the test's own mutex.
+        let mode = *self.mode.lock().unwrap();
+        match mode {
+            KeyMode::Found => Ok(Secret::new("provider-key-for-tests")),
+            KeyMode::NotFound => Err(KeyError::NotFound),
+            KeyMode::Panic => panic!("the key source blew up"),
+        }
+    }
+}
+
+/// Like `start_proxy`, with a clock the test controls.
+pub async fn start_proxy_with_clock(
+    config_toml: &str,
+    keys: Arc<dyn KeySource>,
+    clock: Arc<dyn Clock>,
+) -> Proxy {
+    let text = format!("listen = \"127.0.0.1:0\"\n{config_toml}");
+    let (sink, logs) = collecting_log();
+    let running = server::start(config::parse(&text), keys, clock, sink)
+        .await
+        .expect("the proxy starts");
+    Proxy {
+        addr: running.local_addr,
+        logs,
+        _running: running,
+    }
 }

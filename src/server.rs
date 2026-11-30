@@ -211,6 +211,8 @@ pub async fn start(
 pub async fn serve(listener: TcpListener, state: Arc<AppState>) {
     loop {
         let Ok((stream, _)) = listener.accept().await else {
+            // For example, out of file descriptors. Pause so a persistent error doesn't spin a core.
+            tokio::time::sleep(Duration::from_millis(100)).await;
             continue;
         };
         let state = state.clone();
@@ -383,43 +385,53 @@ async fn dispatch(
         .map(|pq| pq.as_str())
         .unwrap_or("/");
 
-    let (url, mut headers, out_body, adapter): (String, _, Bytes, &dyn adapters::Adapter) =
-        match (provider, parsed) {
-            (Some(provider), Some(parsed)) => {
-                log.route = provider.prefix.clone();
-                let stripped = &parsed.model[provider.prefix.len()..];
-                let rewritten = Bytes::from(rewrite_model(parsed.value, stripped));
-                let out_body = match provider.adapter.transform_request(rewritten) {
-                    Ok(b) => b,
-                    Err(e) => {
-                        let resp = error_response(StatusCode::INTERNAL_SERVER_ERROR, &e.0);
-                        return finish(log, resp);
-                    }
-                };
-                let mut headers =
-                    forward_headers(&parts.headers, &provider.adapter.allowed_headers());
-                if let Err(message) = add_credentials(provider, &mut headers).await {
-                    let resp = error_response(StatusCode::INTERNAL_SERVER_ERROR, &message);
+    let (url, mut headers, out_body, adapter): (String, _, Bytes, &dyn adapters::Adapter) = match (
+        provider, parsed,
+    ) {
+        (Some(provider), Some(parsed)) => {
+            log.route = provider.prefix.clone();
+            let stripped = &parsed.model[provider.prefix.len()..];
+            if stripped.is_empty() {
+                let resp = error_response(
+                    StatusCode::BAD_REQUEST,
+                    &format!(
+                        "\"{0}\" is a prefix, not a model: a model name must follow it, as in \"{0}<model>\"",
+                        provider.prefix
+                    ),
+                );
+                return finish(log, resp);
+            }
+            let rewritten = Bytes::from(rewrite_model(parsed.value, stripped));
+            let out_body = match provider.adapter.transform_request(rewritten) {
+                Ok(b) => b,
+                Err(e) => {
+                    let resp = error_response(StatusCode::INTERNAL_SERVER_ERROR, &e.0);
                     return finish(log, resp);
                 }
-                (
-                    join_url(&provider.base_url, path_and_query),
-                    headers,
-                    out_body,
-                    provider.adapter,
-                )
+            };
+            let mut headers = forward_headers(&parts.headers, &provider.adapter.allowed_headers());
+            if let Err(message) = add_credentials(provider, &mut headers, &state.log).await {
+                let resp = error_response(StatusCode::INTERNAL_SERVER_ERROR, &message);
+                return finish(log, resp);
             }
-            _ => {
-                let adapter = adapters::fallback_adapter();
-                log.route = "anthropic".into();
-                (
-                    join_url(anthropic_base, path_and_query),
-                    forward_headers(&parts.headers, &adapter.allowed_headers()),
-                    body,
-                    adapter,
-                )
-            }
-        };
+            (
+                join_url(&provider.base_url, path_and_query),
+                headers,
+                out_body,
+                provider.adapter,
+            )
+        }
+        _ => {
+            let adapter = adapters::fallback_adapter();
+            log.route = "anthropic".into();
+            (
+                join_url(anthropic_base, path_and_query),
+                forward_headers(&parts.headers, &adapter.allowed_headers()),
+                body,
+                adapter,
+            )
+        }
+    };
     // The client library sets the length from the body it sends.
     headers.remove("content-length");
 
@@ -480,6 +492,7 @@ async fn dispatch(
 async fn add_credentials(
     provider: &Provider,
     headers: &mut hyper::http::HeaderMap,
+    sink: &LogSink,
 ) -> Result<(), String> {
     let Some(key) = &provider.key else {
         return Ok(());
@@ -488,9 +501,27 @@ async fn add_credentials(
         let key = key.clone();
         move || key.get()
     })
-    .await
-    .ok()
-    .flatten();
+    .await;
+    let looked_up = match looked_up {
+        Ok(found) => found,
+        Err(e) => {
+            // The lookup panicked or was cancelled. Say so, rather than blaming the key.
+            sink(&format!(
+                "error: key lookup for provider \"{}\" ({}) failed unexpectedly: {}",
+                provider.prefix,
+                key.key_ref(),
+                if e.is_panic() {
+                    "it panicked"
+                } else {
+                    "it was cancelled"
+                }
+            ));
+            return Err(format!(
+                "the key lookup for provider \"{}\" failed unexpectedly; see the proxy's log",
+                provider.prefix
+            ));
+        }
+    };
     let Some(secret) = looked_up else {
         return Err(format!(
             "no key for provider \"{}\" ({}); run `cc-local-proxy check`",

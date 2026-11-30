@@ -61,6 +61,10 @@ example because the Keychain is still locked, the proxy still starts and tries a
 request for that provider arrives, at most once every 30 seconds. Until then those requests get a
 500 error.
 
+A key is read once and kept in memory. If you rotate it in the Keychain, restart the agent so the
+proxy reads the new one (see [Running at login](#running-at-login)):
+`launchctl kickstart -k gui/$(id -u)/dev.cc-local-proxy`.
+
 ## Adding an adapter
 
 An adapter is one small type that implements the `Adapter` trait in

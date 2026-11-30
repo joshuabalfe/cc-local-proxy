@@ -200,15 +200,15 @@ impl ProviderKey {
                 if now.saturating_sub(*last_attempt) < RETRY_INTERVAL {
                     return None;
                 }
+                // Count the attempt before making it, so a lookup that panics is still
+                // rate-limited rather than retried on every request.
+                *state = State::Missing { last_attempt: now };
                 match self.source.lookup(&self.key_ref) {
                     Ok(secret) => {
                         *state = State::Found(secret.clone());
                         Some(secret)
                     }
-                    Err(_) => {
-                        *state = State::Missing { last_attempt: now };
-                        None
-                    }
+                    Err(_) => None,
                 }
             }
         }
