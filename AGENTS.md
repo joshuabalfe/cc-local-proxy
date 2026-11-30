@@ -4,8 +4,9 @@ Instructions for coding agents working in this repo.
 
 cc-local-proxy is a small local proxy for Claude Code. It routes each request by a model-name
 prefix (`local/`, `lms/`, `bl/`, …) to a provider that speaks the Anthropic Messages API, and sends
-everything else to Anthropic unchanged. The design is in
-[docs/superpowers/specs/](docs/superpowers/specs/).
+everything else to Anthropic unchanged. What it does is specified in [openspec/](openspec/):
+`openspec/specs/` holds the current behaviour and each change under `openspec/changes/` carries its
+own design.
 
 ## Skills
 
@@ -17,12 +18,17 @@ and follow it. When the user names a skill (for example `/openspec-propose`), us
 ## Commands
 
 ```sh
+cargo fmt --check               # formatting
+cargo clippy -- -D warnings     # lints, warnings are errors
+cargo test                      # unit and integration tests
 node --test tools/*.test.mjs    # checks OpenSpec change numbering
 tools/openspec validate --all   # checks every spec and change
 ```
 
-The proxy itself is Rust. Once it exists, run `cargo fmt --check`, `cargo clippy -- -D warnings`,
-`cargo test` and `node --test tools/*.test.mjs` before every commit.
+The proxy itself is Rust, on the stable toolchain pinned in `rust-toolchain.toml`. That file only
+takes effect when `cargo` comes from rustup (`~/.cargo/bin`); check `which cargo` if the version
+looks wrong. Run all four checks above, and `tools/openspec validate --all --strict`, before every
+commit.
 
 ## Rules
 

@@ -1,0 +1,30 @@
+# Example config for cc-local-proxy. Copy it to ~/.config/cc-local-proxy/config.toml and edit.
+#
+# Keys are never written here. Each provider names where its key lives instead:
+#   key = { keychain = "<service>" }   # macOS Keychain item, read with `security`
+#   key = { env = "<NAME>" }           # environment variable
+
+# Where the proxy listens. Only loopback addresses are allowed.
+listen = "127.0.0.1:8787"
+
+# Optional: where requests with no matching prefix go.
+[anthropic]
+url = "https://api.anthropic.com"
+
+# Ollama on this machine: /model local/<model>
+[[provider]]
+prefix = "local/"
+adapter = "ollama"
+
+# LM Studio on this machine: /model lms/<model>
+[[provider]]
+prefix = "lms/"
+adapter = "lmstudio"
+
+# An Anthropic-compatible cloud endpoint: /model bl/<model>
+[[provider]]
+prefix = "bl/"
+adapter = "anthropic-compatible"
+url = "https://provider.example.com/apps/anthropic"
+auth = "x-api-key"                       # or "bearer"
+key = { keychain = "cc-local-proxy-bl" } # or: key = { env = "BL_API_KEY" }

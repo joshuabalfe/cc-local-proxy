@@ -16,6 +16,8 @@ kept and reused.
   provider, with the prefix stripped. Anything without a matching prefix goes to Anthropic byte for
   byte.
 - Stream responses through as they arrive.
+- Refuse requests that carry an `Origin` header or a non-loopback `Host`, so a web page can't use the
+  proxy or its keys.
 - Forward only a short list of allowed headers to any provider other than Anthropic, so Claude
   Code's credentials, session ID and machine details never reach it, and add that provider's own
   key.

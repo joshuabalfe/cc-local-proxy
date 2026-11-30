@@ -71,19 +71,39 @@ unless it removes real complexity. Arguments are parsed by hand, since there are
 
 ### Request flow
 
-1. hyper accepts the request. `GET /health` is answered locally.
+1. hyper accepts the request. A request with an `Origin` header, or a `Host` that isn't loopback, is
+   refused with 403 (see "Local clients only"). `GET /health` is answered locally.
 2. If the config is invalid, every other request gets the config error (proxy-config spec).
 3. The request body is read in full. Claude Code's request bodies are bounded JSON, so buffering the
    *request* is fine; only responses must stream.
 4. The router parses the body as JSON only far enough to read `model`. If it fails to parse, or
    `model` matches no prefix, the original bytes go to Anthropic untouched. The Anthropic path never
    re-serialises the body.
+4a. A model that is only a prefix (`local/`) is rejected with 400 before anything is sent.
 5. For a routed request, the router sets `model` to the stripped name and re-serialises the JSON.
    `serde_json`'s default map sorts keys, which changes their order; providers other than Anthropic
    don't depend on it.
 6. The adapter prepares the outgoing request: URL, allowed headers and auth.
 7. reqwest sends it. The response status and headers are copied, minus hop-by-hop headers, and the
    body is relayed chunk by chunk as a hyper streaming body.
+
+### Local clients only
+
+Binding to loopback keeps other machines out, but not a web page in the user's browser. A page can
+POST a `text/plain` body to `http://127.0.0.1:8787` without a preflight, and DNS rebinding makes the
+browser treat the proxy as the page's own origin. Either way the request would use a configured
+provider's key. The proxy therefore checks two things before it routes anything, in every state:
+
+- an `Origin` header is refused. Browsers add it to cross-origin requests and to every POST that
+  isn't same-origin; Claude Code is a Node client and sends none;
+- a `Host` header that isn't `localhost` or a loopback IP literal (`127.0.0.1`, `[::1]` or any other
+  address in the loopback ranges; any port) is refused, which stops rebinding, since rebinding
+  needs a hostname. Accepting every loopback literal keeps the check consistent with config
+  validation, which allows any loopback `listen`. A missing `Host` is allowed, because a browser
+  can't omit it.
+
+Both get a 403 in Anthropic's error shape and a log line with the route `refused`. Browser
+mitigations such as Private Network Access aren't relied on.
 
 ### Adapter interface
 
@@ -201,6 +221,12 @@ The module split is a starting point; the builder may adjust it.
   Claude Code's documentation on setting the real window. The proxy can't fix this.
 - **Re-serialising a routed body changes key order** → Only for non-Anthropic providers, which parse
   JSON rather than compare bytes.
+- **A web page makes the proxy spend a provider's key** → The proxy refuses requests with an
+  `Origin` header or a non-loopback `Host` (see "Local clients only"). Any other local program can
+  still use the proxy, as it can use the key's Keychain item.
+- **The HTTP client adds `accept: */*` to a request that has no `Accept` header** → The routing spec
+  allows it. Claude Code always sends `Accept`, and avoiding the default would mean replacing
+  reqwest with a hand-assembled hyper and rustls client.
 - **A user puts a key in plain text anyway**, for example in the plist's `EnvironmentVariables` → The
   config can't hold a key at all, and the README recommends the Keychain and points out that
   environment variables in a plist are stored in plain text.

@@ -39,7 +39,9 @@ SHALL leave every other field of the body with the same value.
 ### Requirement: Forward everything else to Anthropic unchanged
 
 The proxy SHALL forward any request that matches no prefix to Anthropic with the same method, path,
-query, headers and body bytes, changing only `host` and dropping hop-by-hop headers.
+query, headers and body bytes, changing only `host` and dropping hop-by-hop headers. The HTTP client
+MAY add its default `accept: */*` when the request has no `Accept` header; Claude Code always sends
+one.
 
 #### Scenario: Unprefixed model passes through
 
@@ -51,6 +53,64 @@ query, headers and body bytes, changing only `host` and dropping hop-by-hop head
 
 - **WHEN** Claude Code sends `HEAD /api/hello`, or a request whose body is empty or not JSON
 - **THEN** the request is forwarded to Anthropic unchanged
+
+#### Scenario: Request without Accept
+
+- **WHEN** a request with no `Accept` header is forwarded to Anthropic
+- **THEN** Anthropic receives `accept: */*` and no other header that the client didn't send
+
+### Requirement: Only local clients are served
+
+The proxy SHALL refuse, before routing, any request that carries an `Origin` header or whose `Host`
+names anything other than `localhost` or a loopback IP address written out, such as `127.0.0.1` or
+`[::1]`. A refused request SHALL get status 403 and an Anthropic-shaped error, and SHALL NOT reach
+any upstream or use any provider key.
+
+#### Scenario: Cross-origin request from a web page
+
+- **GIVEN** a provider with prefix `bl/` and a resolved key
+- **WHEN** a request for `bl/qwen3.8-max` arrives with `Origin: https://example.com`
+- **THEN** the client gets status 403 and nothing is sent to the provider
+
+#### Scenario: Rebound hostname
+
+- **WHEN** a request arrives with `Host: example.com:8787`
+- **THEN** it is refused with status 403
+
+#### Scenario: Claude Code's own requests
+
+- **WHEN** a request arrives with `Host: 127.0.0.1:8787` or `Host: localhost:8787` and no `Origin`
+- **THEN** it is routed as usual
+
+#### Scenario: Any loopback address the proxy listens on
+
+- **GIVEN** a config with `listen = "127.0.0.2:8787"`, which is a loopback address and so valid
+- **WHEN** a request arrives with `Host: 127.0.0.2:8787`
+- **THEN** it is routed as usual
+
+#### Scenario: No Host header
+
+- **WHEN** a request arrives with no `Host` header and no `Origin`
+- **THEN** it is not refused, because a browser can't omit `Host`
+
+#### Scenario: Refusals apply in every state
+
+- **GIVEN** an invalid config
+- **WHEN** a request with an `Origin` header arrives, for any path including `/health`
+- **THEN** it gets status 403 rather than the config error
+- **AND** the request is logged with the route `refused`
+
+### Requirement: A prefix alone is not a model
+
+The proxy SHALL reject a request whose `model` is exactly a provider's prefix, such as `local/`,
+with status 400 and an Anthropic-shaped error that names the prefix and says a model name must
+follow it. Nothing SHALL be sent to the provider and its key SHALL NOT be used.
+
+#### Scenario: Empty model name
+
+- **GIVEN** a provider with prefix `local/`
+- **WHEN** a request has `"model": "local/"`
+- **THEN** the client gets status 400 naming `local/`, and nothing is sent to the provider
 
 ### Requirement: Keep the path and query for routed requests
 

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Template for the cc-local-proxy LaunchAgent. scripts/install-launchagent.sh fills in the
+  placeholders, because launchd doesn't expand ~ or $HOME:
+    __BINARY__  absolute path to the cc-local-proxy binary
+    __HOME__    absolute path to your home folder
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>dev.cc-local-proxy</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>__BINARY__</string>
+    </array>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <!-- Restart the proxy whenever it exits, at most once every 10 seconds. -->
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+
+    <key>StandardOutPath</key>
+    <string>__HOME__/Library/Logs/cc-local-proxy/cc-local-proxy.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>__HOME__/Library/Logs/cc-local-proxy/cc-local-proxy.err.log</string>
+</dict>
+</plist>
