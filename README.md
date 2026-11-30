@@ -200,6 +200,29 @@ It expects the default address. If your config sets a different `listen`, set `C
 example `CLAUDE_PX_URL=http://127.0.0.1:9000 claude-px`. It calls the `claude` found on your `PATH`,
 so an alias or function you've defined for `claude` isn't used.
 
+### Making `claude` itself use it
+
+If you want every `claude` you type to check the proxy first, alias the command to the script:
+
+```sh
+alias claude='/path/to/cc-local-proxy/scripts/claude-px.sh'
+```
+
+The shell expands aliases, not the script, so the script's own call to `claude` still finds the real
+binary on your `PATH`. Don't link the script as a file called `claude` ahead of the real one on
+`PATH` instead: it would call itself in a loop.
+
+Before you do, know that:
+
+- **It fails closed.** If the proxy isn't healthy, `claude` won't start in any repo until you fix
+  the proxy or skip the alias with `command claude`.
+- **It puts every session you start from that shell on the proxy, work repos included.** Only your
+  own Claude login traffic goes through, unchanged, and each request is logged as a one-line
+  summary. If some repos must never use the proxy, leave `claude` alone and use `claude-px` only
+  where you want it.
+- **It only applies to your interactive shell.** Claude Code started from an IDE, a script or
+  another shell skips the alias and talks to Anthropic directly, as before.
+
 ## Contributing
 
 Changes are planned with [OpenSpec](https://github.com/Fission-AI/OpenSpec) and numbered
