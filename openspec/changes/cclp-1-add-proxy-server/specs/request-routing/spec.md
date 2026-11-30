@@ -61,13 +61,10 @@ one.
 
 ### Requirement: Only local clients are served
 
-The proxy SHALL refuse a request that carries an `Origin` header, or whose `Host` header names
-anything other than `localhost` or a loopback IP address written out, such as `127.0.0.1` or `[::1]`
-(with any port), before routing it. A request
-with no `Host` header is not refused. A refused request SHALL get status 403 and an
-Anthropic-shaped error, SHALL NOT reach any upstream or use any provider key, and SHALL be logged
-with the route `refused`. This applies in every state, including an invalid config, and to
-`/health`.
+The proxy SHALL refuse, before routing, any request that carries an `Origin` header or whose `Host`
+names anything other than `localhost` or a loopback IP address written out, such as `127.0.0.1` or
+`[::1]`. A refused request SHALL get status 403 and an Anthropic-shaped error, and SHALL NOT reach
+any upstream or use any provider key.
 
 #### Scenario: Cross-origin request from a web page
 
@@ -90,6 +87,18 @@ with the route `refused`. This applies in every state, including an invalid conf
 - **GIVEN** a config with `listen = "127.0.0.2:8787"`, which is a loopback address and so valid
 - **WHEN** a request arrives with `Host: 127.0.0.2:8787`
 - **THEN** it is routed as usual
+
+#### Scenario: No Host header
+
+- **WHEN** a request arrives with no `Host` header and no `Origin`
+- **THEN** it is not refused, because a browser can't omit `Host`
+
+#### Scenario: Refusals apply in every state
+
+- **GIVEN** an invalid config
+- **WHEN** a request with an `Origin` header arrives, for any path including `/health`
+- **THEN** it gets status 403 rather than the config error
+- **AND** the request is logged with the route `refused`
 
 ### Requirement: A prefix alone is not a model
 
