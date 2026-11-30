@@ -111,6 +111,35 @@ Things to know:
   the conversation so far, including Claude's thinking blocks, and the provider may reject them.
   Run `/clear`, or start a new session, when you switch.
 
+## Running at login
+
+A launchd user agent starts the proxy when you log in and restarts it if it stops (at most once
+every 10 seconds).
+
+```sh
+cargo install --path .              # installs cc-local-proxy to ~/.cargo/bin
+scripts/install-launchagent.sh      # writes the agent, loads it, waits for /health
+scripts/uninstall-launchagent.sh    # unloads and removes the agent
+```
+
+The install script uses the `cc-local-proxy` found on your `PATH`, writes
+`~/Library/LaunchAgents/dev.cc-local-proxy.plist` with absolute paths filled in from
+[launchd/cc-local-proxy.plist.template](launchd/cc-local-proxy.plist.template), and creates the log
+folder. The uninstall script leaves your config and logs alone.
+
+The proxy reads its config once at startup. After changing it, check it and restart the agent:
+
+```sh
+cc-local-proxy check && launchctl kickstart -k gui/$(id -u)/dev.cc-local-proxy
+```
+
+Logs are in `~/Library/Logs/cc-local-proxy/`: `cc-local-proxy.err.log` has the request lines and
+warnings, and `cc-local-proxy.out.log` is normally empty.
+
+**Keys:** use the Keychain. A launchd agent doesn't see your shell's environment variables, so a
+`key = { env = "..." }` only works if you add it to the plist's `EnvironmentVariables`, and that is
+stored in plain text. A Keychain item is read by the agent without a prompt.
+
 ## Contributing
 
 Changes are planned with [OpenSpec](https://github.com/Fission-AI/OpenSpec) and numbered

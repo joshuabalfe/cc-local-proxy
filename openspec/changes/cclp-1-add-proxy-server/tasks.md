@@ -94,10 +94,10 @@
 - [x] 6.1 Add `launchd/cc-local-proxy.plist.template` with the label `dev.cc-local-proxy`,
       `RunAtLoad`, `KeepAlive`, a `ThrottleInterval` of 10 and log paths, using placeholders.
       Verify `plutil -lint` passes on a copy with the placeholders filled in
-- [ ] 6.2 Add `scripts/install-launchagent.sh` and `scripts/uninstall-launchagent.sh` as the design
+- [x] 6.2 Add `scripts/install-launchagent.sh` and `scripts/uninstall-launchagent.sh` as the design
       describes. Verify by hand on macOS: install, `/health` answers; kill the process and see it
       return; uninstall, and nothing listens on 8787
-- [ ] 6.3 Add a README section on running at login: `cargo install --path .`, the install and
+- [x] 6.3 Add a README section on running at login: `cargo install --path .`, the install and
       uninstall scripts, restarting after a config change with
       `cc-local-proxy check && launchctl kickstart -k gui/$(id -u)/dev.cc-local-proxy`, where the
       logs are, and why the Keychain is preferred to `EnvironmentVariables`. Verify each command by
