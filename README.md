@@ -15,9 +15,14 @@ the Anthropic Messages API.
 
 ## Status
 
-Design only; there is no proxy code yet. The design is in
-[docs/superpowers/specs/](docs/superpowers/specs/2026-11-30-cc-local-proxy-design.md). It will be
-written in Rust, ship as one binary with no runtime dependencies, and run at login under launchd.
+An early version. The proxy routes by prefix, streams responses, keeps provider keys in the
+Keychain and runs at login under launchd. It ships as one Rust binary with no runtime dependencies.
+
+What it does is specified with [OpenSpec](https://github.com/Fission-AI/OpenSpec) in
+[openspec/](openspec/): `openspec/specs/` holds the current behaviour, and `openspec/changes/`
+holds changes in progress, each with its design. The first change, CCLP-1, is in
+[openspec/changes/cclp-1-add-proxy-server/](openspec/changes/cclp-1-add-proxy-server/) until it
+is archived.
 
 ## Configuration
 

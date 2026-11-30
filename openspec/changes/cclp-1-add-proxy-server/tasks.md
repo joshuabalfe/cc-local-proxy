@@ -105,7 +105,7 @@
 
 ## 7. Docs move
 
-- [ ] 7.1 Remove `docs/superpowers/` now that its content lives in this change, and point the
+- [x] 7.1 Remove `docs/superpowers/` now that its content lives in this change, and point the
       README's status section and `AGENTS.md` at the OpenSpec specs. Verify
       `grep -rn superpowers --exclude-dir=.git .` finds nothing outside `openspec/` and
       `.agents/`

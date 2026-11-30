@@ -4,8 +4,9 @@ Instructions for coding agents working in this repo.
 
 cc-local-proxy is a small local proxy for Claude Code. It routes each request by a model-name
 prefix (`local/`, `lms/`, `bl/`, …) to a provider that speaks the Anthropic Messages API, and sends
-everything else to Anthropic unchanged. The design is in
-[docs/superpowers/specs/](docs/superpowers/specs/).
+everything else to Anthropic unchanged. What it does is specified in [openspec/](openspec/):
+`openspec/specs/` holds the current behaviour and each change under `openspec/changes/` carries its
+own design.
 
 ## Skills
 
