@@ -5,12 +5,10 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
+use crate::adapters;
 use crate::keys::KeyRef;
 
 pub const DEFAULT_LISTEN: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 8787);
-
-/// The adapters a `[[provider]]` may name. (`anthropic` is only the fallback route.)
-pub const PROVIDER_ADAPTERS: &[&str] = &["ollama", "lmstudio", "anthropic-compatible"];
 
 /// How a provider's key is sent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -151,11 +149,11 @@ pub fn parse(text: &str) -> Loaded {
         if providers.iter().any(|p| p.prefix == prefix) {
             errors.push(format!("provider \"{prefix}\": the prefix is used twice"));
         }
-        if !PROVIDER_ADAPTERS.contains(&raw.adapter.as_str()) {
+        if adapters::provider_adapter(&raw.adapter).is_none() {
             errors.push(format!(
                 "provider \"{prefix}\": unknown adapter \"{}\" (use one of: {})",
                 raw.adapter,
-                PROVIDER_ADAPTERS.join(", ")
+                adapters::provider_adapter_names().join(", ")
             ));
         }
         if raw.adapter == "anthropic-compatible" && raw.url.is_none() {

@@ -35,14 +35,14 @@
 
 ## 3. Adapters
 
-- [ ] 3.1 Add the `Adapter` trait and registry, with pass-through defaults for
+- [x] 3.1 Add the `Adapter` trait and registry, with pass-through defaults for
       `transform_request` and `transform_response`. Verify a unit test shows the defaults return
       their input unchanged
-- [ ] 3.2 Add the `anthropic`, `ollama`, `lmstudio` and `anthropic-compatible` adapters, with
+- [x] 3.2 Add the `anthropic`, `ollama`, `lmstudio` and `anthropic-compatible` adapters, with
       default URLs, auth and allowed headers from the provider-adapters spec. Confirm LM Studio's
       Anthropic-compatible path from its documentation and record it in the adapter. Verify unit
       tests for each adapter's default URL, auth style and allowed headers
-- [ ] 3.3 Add a README section on adding an adapter, and verify it names every file and line that
+- [x] 3.3 Add a README section on adding an adapter, and verify it names every file and line that
       a new adapter touches
 
 ## 4. Routing server

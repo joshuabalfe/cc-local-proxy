@@ -56,6 +56,24 @@ example because the Keychain is still locked, the proxy still starts and tries a
 request for that provider arrives, at most once every 30 seconds. Until then those requests get a
 500 error.
 
+## Adding an adapter
+
+An adapter is one small type that implements the `Adapter` trait in
+[src/adapters/mod.rs](src/adapters/mod.rs). The routing code only calls that trait, so a new
+provider kind touches exactly two files:
+
+1. **Create `src/adapters/<name>.rs`.** Copy [src/adapters/ollama.rs](src/adapters/ollama.rs). Set
+   `name` (the value used as `adapter = "..."` in the config), `default_url` and `default_auth`.
+   Override `allowed_headers` only if the provider needs a header beyond the default four, and
+   `transform_request` / `transform_response` only if it doesn't speak the Anthropic Messages API
+   unchanged. Add unit tests for the defaults, as the other adapters do.
+2. **Edit `src/adapters/mod.rs` in two places:**
+   - the `mod` list at the top (lines 12 to 15): add `mod <name>;`
+   - the `PROVIDER_ADAPTERS` list (lines 82 to 86): add `&<name>::<Type>,`
+
+Nothing else changes: the config validation, error messages and routing pick the adapter up from
+that list. Optionally add an example `[[provider]]` to [config.example.toml](config.example.toml).
+
 ## Contributing
 
 Changes are planned with [OpenSpec](https://github.com/Fission-AI/OpenSpec) and numbered
