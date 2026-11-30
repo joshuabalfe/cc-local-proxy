@@ -19,10 +19,10 @@ An early version. The proxy routes by prefix, streams responses, keeps provider 
 Keychain and runs at login under launchd. It ships as one Rust binary with no runtime dependencies.
 
 What it does is specified with [OpenSpec](https://github.com/Fission-AI/OpenSpec) in
-[openspec/](openspec/): `openspec/specs/` holds the current behaviour, and `openspec/changes/`
-holds changes in progress, each with its design. The first change, CCLP-1, is in
-[openspec/changes/cclp-1-add-proxy-server/](openspec/changes/cclp-1-add-proxy-server/) until it
-is archived.
+[openspec/](openspec/): [openspec/specs/](openspec/specs/) holds the current behaviour, and
+`openspec/changes/` holds changes in progress, each with its design. Finished changes are archived
+in `openspec/changes/archive/`. The first, CCLP-1, with the design behind the proxy, is in
+[openspec/changes/archive/2026-11-30-cclp-1-add-proxy-server/](openspec/changes/archive/2026-11-30-cclp-1-add-proxy-server/).
 
 ## Configuration
 
