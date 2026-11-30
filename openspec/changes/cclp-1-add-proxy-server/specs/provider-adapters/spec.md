@@ -74,7 +74,8 @@ to need them, for example `anthropic-beta`. None of the built-in adapters allows
 ### Requirement: Anthropic adapter changes nothing
 
 The `anthropic` adapter SHALL add, remove and rewrite nothing beyond the `host` header and
-hop-by-hop headers. Claude Code's own credentials SHALL reach Anthropic as sent.
+hop-by-hop headers, apart from the HTTP client's default `accept: */*` on a request that has no
+`Accept` header. Claude Code's own credentials SHALL reach Anthropic as sent.
 
 #### Scenario: Claude Code login reaches Anthropic
 

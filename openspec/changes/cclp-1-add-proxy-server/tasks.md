@@ -77,6 +77,16 @@
       context-window warning with a link to Claude Code's docs, subagents and background tasks
       staying on Anthropic, and thinking blocks after a mid-conversation switch. Verify the commands
       in it match the program
+- [ ] 4.8 Refuse non-local requests: a request with an `Origin` header, or a `Host` that isn't
+      `127.0.0.1`, `localhost` or `[::1]`, gets a 403 Anthropic-shaped error before routing, in
+      every state and for `/health`, and is logged with the route `refused`. Write the failing
+      integration tests first: a cross-origin POST for a provider with a key sends nothing
+      upstream; a rebound `Host` gets 403; `Host: 127.0.0.1:<port>` and `localhost:<port>` still
+      route; a request with no `Host` isn't refused; the invalid-config state and `/health` refuse
+      too. Add a README line under "Things to know", and verify `claude -p` still works through
+      the proxy
+- [ ] 4.9 Record the `accept` default in a test: a request with no `Accept` header reaches
+      Anthropic with `accept: */*` and no other header the client didn't send
 
 ## 5. Command line
 

@@ -39,7 +39,9 @@ SHALL leave every other field of the body with the same value.
 ### Requirement: Forward everything else to Anthropic unchanged
 
 The proxy SHALL forward any request that matches no prefix to Anthropic with the same method, path,
-query, headers and body bytes, changing only `host` and dropping hop-by-hop headers.
+query, headers and body bytes, changing only `host` and dropping hop-by-hop headers. The HTTP client
+MAY add its default `accept: */*` when the request has no `Accept` header; Claude Code always sends
+one.
 
 #### Scenario: Unprefixed model passes through
 
@@ -51,6 +53,36 @@ query, headers and body bytes, changing only `host` and dropping hop-by-hop head
 
 - **WHEN** Claude Code sends `HEAD /api/hello`, or a request whose body is empty or not JSON
 - **THEN** the request is forwarded to Anthropic unchanged
+
+#### Scenario: Request without Accept
+
+- **WHEN** a request with no `Accept` header is forwarded to Anthropic
+- **THEN** Anthropic receives `accept: */*` and no other header that the client didn't send
+
+### Requirement: Only local clients are served
+
+The proxy SHALL refuse a request that carries an `Origin` header, or whose `Host` header names
+anything other than `127.0.0.1`, `localhost` or `[::1]` (with any port), before routing it. A request
+with no `Host` header is not refused. A refused request SHALL get status 403 and an
+Anthropic-shaped error, SHALL NOT reach any upstream or use any provider key, and SHALL be logged
+with the route `refused`. This applies in every state, including an invalid config, and to
+`/health`.
+
+#### Scenario: Cross-origin request from a web page
+
+- **GIVEN** a provider with prefix `bl/` and a resolved key
+- **WHEN** a request for `bl/qwen3.8-max` arrives with `Origin: https://example.com`
+- **THEN** the client gets status 403 and nothing is sent to the provider
+
+#### Scenario: Rebound hostname
+
+- **WHEN** a request arrives with `Host: example.com:8787`
+- **THEN** it is refused with status 403
+
+#### Scenario: Claude Code's own requests
+
+- **WHEN** a request arrives with `Host: 127.0.0.1:8787` or `Host: localhost:8787` and no `Origin`
+- **THEN** it is routed as usual
 
 ### Requirement: Keep the path and query for routed requests
 
