@@ -89,8 +89,8 @@ provider kind touches exactly two files:
    `transform_request` / `transform_response` only if it doesn't speak the Anthropic Messages API
    unchanged. Add unit tests for the defaults, as the other adapters do.
 2. **Edit `src/adapters/mod.rs` in two places:**
-   - the `mod` list at the top (lines 12 to 15): add `mod <name>;`
-   - the `PROVIDER_ADAPTERS` list (lines 82 to 86): add `&<name>::<Type>,`
+   - the `mod` list at the top: add `mod <name>;`
+   - the `PROVIDER_ADAPTERS` list: add `&<name>::<Type>,`
 
 Nothing else changes: the config validation, error messages and routing pick the adapter up from
 that list. Optionally add an example `[[provider]]` to [config.example.toml](config.example.toml).
