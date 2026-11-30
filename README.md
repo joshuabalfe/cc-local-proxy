@@ -98,7 +98,8 @@ that list. Optionally add an example `[[provider]]` to [config.example.toml](con
 ## Using it from Claude Code
 
 Start the proxy (`cc-local-proxy`, or [at login](#running-at-login)), then start Claude Code with
-its base URL pointed at it:
+its base URL pointed at it (or use the [optional launcher](#optional-start-claude-code-only-when-the-proxy-is-healthy),
+which checks the proxy first):
 
 ```sh
 ANTHROPIC_BASE_URL=http://127.0.0.1:8787 claude
@@ -165,6 +166,40 @@ warnings, and `cc-local-proxy.out.log` is normally empty.
 `key = { env = "..." }` only works if you add it to the plist's `EnvironmentVariables`, and that is
 stored in plain text. A Keychain item is read by the agent without a prompt.
 
+## Optional: start Claude Code only when the proxy is healthy
+
+If the proxy isn't running, `ANTHROPIC_BASE_URL=http://127.0.0.1:8787 claude` fails with connection
+errors. [scripts/claude-px.sh](scripts/claude-px.sh) checks `GET /health` first and starts Claude
+Code through the proxy only if it answers 200. Otherwise it explains what's wrong and exits without
+starting anything. It never silently falls back to a session that isn't using the proxy. Arguments
+pass straight through to `claude`. This step is optional: nothing else depends on it.
+
+Install it by linking it onto your `PATH`, from the repo folder:
+
+```sh
+mkdir -p ~/.local/bin   # or any folder already on your PATH
+ln -s "$PWD/scripts/claude-px.sh" ~/.local/bin/claude-px
+```
+
+or, if you prefer an alias, add this to `~/.zshrc`, with the path to your checkout:
+
+```sh
+alias claude-px='/path/to/cc-local-proxy/scripts/claude-px.sh'
+```
+
+Then use `claude-px` wherever you'd use `claude`, for example `claude-px --model bl/qwen3.8-max`.
+Plain `claude` is unchanged, so sessions you don't want on the proxy, such as work repos, stay off it.
+
+| The proxy is... | `claude-px` |
+| --------------- | ----------- |
+| healthy | starts Claude Code with `ANTHROPIC_BASE_URL` set for that session only |
+| not answering | says so, suggests `launchctl kickstart -k gui/$(id -u)/dev.cc-local-proxy`, exits 1 |
+| up with an invalid config | tells you to run `cc-local-proxy check`, exits 1 |
+
+It expects the default address. If your config sets a different `listen`, set `CLAUDE_PX_URL`, for
+example `CLAUDE_PX_URL=http://127.0.0.1:9000 claude-px`. It calls the `claude` found on your `PATH`,
+so an alias or function you've defined for `claude` isn't used.
+
 ## Contributing
 
 Changes are planned with [OpenSpec](https://github.com/Fission-AI/OpenSpec) and numbered
@@ -173,7 +208,7 @@ needs Node 22.20 or newer; building and running the proxy doesn't need Node at a
 
 ```sh
 tools/openspec validate --all   # runs the pinned OpenSpec version through npx
-node --test tools/*.test.mjs    # checks OpenSpec change numbering
+node --test tools/*.test.mjs    # checks OpenSpec change numbering and the claude-px launcher
 ```
 
 ## Licence
