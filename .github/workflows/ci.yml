@@ -1,0 +1,46 @@
+# The checks AGENTS.md requires before every commit, run on every pull request and
+# push to main. Ubuntu, not macOS: the tests inject fake key sources, so none of
+# them runs /usr/bin/security, and macOS runners queue past 15 minutes on the plan.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      # rust-toolchain.toml pins the toolchain and its components; rustup installs
+      # it on first use.
+      - uses: Swatinem/rust-cache@v2.9.3
+      - name: Formatting
+        run: cargo fmt --check
+      - name: Lints
+        run: cargo clippy -- -D warnings
+      - name: Tests
+        run: cargo test
+      - uses: actions/setup-node@v7.1.0
+        with:
+          # tools/openspec needs Node 22.20 or newer.
+          node-version: "22"
+      - name: OpenSpec change numbering
+        run: node --test tools/*.test.mjs
+      - name: OpenSpec validation
+        run: tools/openspec validate --all --strict
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      # Runs cargo-audit against Cargo.lock, whose versions are all pinned exactly.
+      - uses: rustsec/audit-check@v2.0.0
+        with:
+          token: ${{ github.token }}
