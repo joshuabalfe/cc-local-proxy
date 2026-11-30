@@ -1,0 +1,136 @@
+# Spec Delta
+
+## Purpose
+
+Decides where each Claude Code request goes, by a prefix of its model name, and forwards it there
+with the right rewriting, so one session can use Anthropic and other Anthropic-compatible providers.
+
+## ADDED Requirements
+
+### Requirement: Route by model prefix
+
+The proxy SHALL send a request to a configured provider when its body is a JSON object whose string
+`model` field starts with that provider's prefix. When several prefixes match, the longest SHALL win.
+
+#### Scenario: Prefixed model goes to its provider
+
+- **GIVEN** a provider with prefix `local/`
+- **WHEN** a `POST /v1/messages` request has `"model": "local/qwen3-coder"`
+- **THEN** the request is forwarded to that provider
+
+#### Scenario: Longest prefix wins
+
+- **GIVEN** providers with prefixes `bl/` and `bl/fast/`
+- **WHEN** a request has `"model": "bl/fast/qwen"`
+- **THEN** it is forwarded to the `bl/fast/` provider
+- **AND** a request with `"model": "bl/qwen"` is forwarded to the `bl/` provider
+
+### Requirement: Strip the prefix from the model
+
+The proxy SHALL replace the `model` field of a routed request with the name after the prefix, and
+SHALL leave every other field of the body with the same value.
+
+#### Scenario: Prefix removed before forwarding
+
+- **GIVEN** a provider with prefix `bl/`
+- **WHEN** a request has `"model": "bl/qwen3.8-max"` and `"max_tokens": 1024`
+- **THEN** the provider receives `"model": "qwen3.8-max"` and `"max_tokens": 1024`
+
+### Requirement: Forward everything else to Anthropic unchanged
+
+The proxy SHALL forward any request that matches no prefix to Anthropic with the same method, path,
+query, headers and body bytes, changing only `host` and dropping hop-by-hop headers.
+
+#### Scenario: Unprefixed model passes through
+
+- **WHEN** a request has `"model": "claude-opus-5-5"`
+- **THEN** Anthropic receives the same body bytes and the same `authorization`, `x-api-key` and
+  `anthropic-beta` headers
+
+#### Scenario: Requests without a model pass through
+
+- **WHEN** Claude Code sends `HEAD /api/hello`, or a request whose body is empty or not JSON
+- **THEN** the request is forwarded to Anthropic unchanged
+
+### Requirement: Keep the path and query for routed requests
+
+The proxy SHALL append a routed request's path and query to the provider's base URL, keeping any
+path the base URL already has.
+
+#### Scenario: Base URL with a path
+
+- **GIVEN** a provider whose base URL is `https://host/apps/anthropic`
+- **WHEN** a routed request is `POST /v1/messages?beta=true`
+- **THEN** it is sent to `https://host/apps/anthropic/v1/messages?beta=true`
+
+### Requirement: Forward only allowed headers to other providers
+
+For a provider other than Anthropic, the proxy SHALL forward only the request headers its adapter
+allows, by default `content-type`, `accept`, `accept-encoding` and `anthropic-version`, and drop
+every other header, including ones Claude Code adds in future. It SHALL then add the provider's own
+credentials if it has a key.
+
+#### Scenario: Identifying headers don't reach a provider
+
+- **GIVEN** a provider with prefix `local/`
+- **WHEN** a request for `local/qwen3-coder` carries `x-claude-code-session-id`, `x-stainless-os`,
+  `x-app`, `user-agent`, `anthropic-beta` and an unknown `x-new-header`
+- **THEN** the provider receives none of those headers
+- **AND** it receives `content-type` and `anthropic-version` as sent
+
+#### Scenario: Credentials swapped for a cloud provider
+
+- **GIVEN** a provider with prefix `bl/`, `x-api-key` auth and a resolved key
+- **WHEN** a request for `bl/qwen3.8-max` carries `authorization: Bearer <claude-token>`
+- **THEN** the provider receives `x-api-key: <provider-key>`
+- **AND** it receives no `authorization` or `cookie` header and no Anthropic token
+
+#### Scenario: Local provider without a key
+
+- **GIVEN** a provider with prefix `local/` and no key
+- **WHEN** a request for `local/qwen3-coder` carries Claude Code's credentials
+- **THEN** the provider receives no `authorization`, `x-api-key` or `cookie` header
+
+### Requirement: Stream responses through
+
+The proxy SHALL pass the upstream status, headers (without hop-by-hop headers) and body to the
+client as the bytes arrive, without waiting for the response to finish and without decompressing it.
+
+#### Scenario: Server-sent events arrive in chunks
+
+- **WHEN** an upstream sends a server-sent-events response in several chunks with pauses between them
+- **THEN** the client receives each chunk before the upstream finishes the response
+
+#### Scenario: Compressed responses stay compressed
+
+- **WHEN** an upstream responds with `content-encoding: gzip`
+- **THEN** the client receives the same compressed bytes and the same `content-encoding` header
+
+### Requirement: Report proxy failures in Anthropic's error shape
+
+When the proxy itself cannot complete a request, it SHALL reply with a JSON body of the form
+`{"type":"error","error":{"type":"api_error","message":"cc-local-proxy: ..."}}`. The status SHALL be
+502 when the upstream can't be reached and 500 when a provider's key is missing. Errors that an
+upstream returns SHALL be passed through unchanged.
+
+#### Scenario: Upstream unreachable
+
+- **GIVEN** a provider whose server isn't running
+- **WHEN** a request is routed to it
+- **THEN** the client gets status 502 and an Anthropic-shaped error naming the provider
+
+#### Scenario: Upstream error passed through
+
+- **WHEN** an upstream replies with status 429 and its own error body
+- **THEN** the client receives status 429 and that body unchanged
+
+### Requirement: End a stream that fails part-way
+
+If an upstream connection fails after the response has started, the proxy SHALL end the response
+to the client and log the failure, without adding content to the stream.
+
+#### Scenario: Upstream drops mid-stream
+
+- **WHEN** an upstream closes the connection after sending part of a streamed response
+- **THEN** the client's response ends after the bytes already received
+- **AND** the proxy logs the failure
