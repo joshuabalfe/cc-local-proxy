@@ -115,12 +115,12 @@
 - [x] 8.1 Run `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`,
       `node --test tools/*.test.mjs` and `tools/openspec validate --all --strict`, and verify all
       pass
-- [ ] 8.2 With the agent installed, run `claude -p` through the proxy once with an Anthropic model
+- [x] 8.2 With the agent installed, run `claude -p` through the proxy once with an Anthropic model
       and once with a provider prefix, and verify both answer and the log shows both routes. Then
       start an interactive `claude` session through the proxy, switch with `/model <prefix><model>`
       and back with `/model opus`, and verify each turn goes to the expected route. A local fake
       upstream may stand in for a real provider
-- [ ] 8.3 Search the whole diff for keys, personal or employer details and user-specific paths, and
+- [x] 8.3 Search the whole diff for keys, personal or employer details and user-specific paths, and
       verify none are present
 
 ## Workflow follow-up

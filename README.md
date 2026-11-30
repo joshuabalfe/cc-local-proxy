@@ -107,7 +107,7 @@ Things to know:
 
 - **Claude Code warns about the model name**, because it doesn't recognise `local/qwen3-coder`. It
   then assumes a 1M-token context window, which is wrong for most local models. See
-  [Claude Code's model configuration](https://code.claude.com/docs/en/model-config) for how to give
+  [Claude Code's model configuration](https://code.claude.com/docs/en/model-config#correct-the-window-for-a-gateway-or-custom-model-id) for how to give
   it the real window, so it compacts at the right time.
 - **Subagents and background tasks stay on Anthropic.** Claude Code picks their models itself, so
   only your main conversation follows `/model`. The log's `route=` field shows where each request
