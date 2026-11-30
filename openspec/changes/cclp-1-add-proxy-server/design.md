@@ -79,6 +79,7 @@ unless it removes real complexity. Arguments are parsed by hand, since there are
 4. The router parses the body as JSON only far enough to read `model`. If it fails to parse, or
    `model` matches no prefix, the original bytes go to Anthropic untouched. The Anthropic path never
    re-serialises the body.
+4a. A model that is only a prefix (`local/`) is rejected with 400 before anything is sent.
 5. For a routed request, the router sets `model` to the stripped name and re-serialises the JSON.
    `serde_json`'s default map sorts keys, which changes their order; providers other than Anthropic
    don't depend on it.
@@ -95,8 +96,11 @@ provider's key. The proxy therefore checks two things before it routes anything,
 
 - an `Origin` header is refused. Browsers add it to cross-origin requests and to every POST that
   isn't same-origin; Claude Code is a Node client and sends none;
-- a `Host` header that isn't `127.0.0.1`, `localhost` or `[::1]` (any port) is refused, which stops
-  rebinding. A missing `Host` is allowed, because a browser can't omit it.
+- a `Host` header that isn't `localhost` or a loopback IP literal (`127.0.0.1`, `[::1]` or any other
+  address in the loopback ranges; any port) is refused, which stops rebinding, since rebinding
+  needs a hostname. Accepting every loopback literal keeps the check consistent with config
+  validation, which allows any loopback `listen`. A missing `Host` is allowed, because a browser
+  can't omit it.
 
 Both get a 403 in Anthropic's error shape and a log line with the route `refused`. Browser
 mitigations such as Private Network Access aren't relied on.

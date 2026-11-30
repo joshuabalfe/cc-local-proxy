@@ -87,6 +87,19 @@
       the proxy
 - [x] 4.9 Record the `accept` default in a test: a request with no `Accept` header reaches
       Anthropic with `accept: */*` and no other header the client didn't send
+- [ ] 4.10 Accept every loopback address in the `Host` check, not only `127.0.0.1`, `localhost` and
+      `[::1]`. Verify unit tests (other `127.x.x.x` addresses and the long form of `::1` pass;
+      `0.0.0.0`, `[::2]`, `127.0.0.1.example.com` and malformed values don't) and an integration
+      test that a config with another loopback `listen` is served on its own `Host`
+- [ ] 4.11 Reject a model that is only a prefix with a 400 naming the prefix, before any key is
+      used. Verify an integration test that nothing reaches the provider
+- [ ] 4.12 Report a key lookup that panics as its own error (a 500 saying the lookup failed
+      unexpectedly, and a log line), not as a missing key; and make the accept loop pause briefly
+      after an `accept()` error instead of spinning. Verify an integration test with a key source
+      that panics on retry; the accept pause is checked by reading the code
+- [ ] 4.13 Add a README note that a key is read once and kept, so a rotated key needs
+      `launchctl kickstart -k gui/$(id -u)/dev.cc-local-proxy`. Verify the command is the one in
+      the running-at-login section
 
 ## 5. Command line
 

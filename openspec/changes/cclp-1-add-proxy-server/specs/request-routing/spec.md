@@ -62,7 +62,8 @@ one.
 ### Requirement: Only local clients are served
 
 The proxy SHALL refuse a request that carries an `Origin` header, or whose `Host` header names
-anything other than `127.0.0.1`, `localhost` or `[::1]` (with any port), before routing it. A request
+anything other than `localhost` or a loopback IP address written out, such as `127.0.0.1` or `[::1]`
+(with any port), before routing it. A request
 with no `Host` header is not refused. A refused request SHALL get status 403 and an
 Anthropic-shaped error, SHALL NOT reach any upstream or use any provider key, and SHALL be logged
 with the route `refused`. This applies in every state, including an invalid config, and to
@@ -83,6 +84,24 @@ with the route `refused`. This applies in every state, including an invalid conf
 
 - **WHEN** a request arrives with `Host: 127.0.0.1:8787` or `Host: localhost:8787` and no `Origin`
 - **THEN** it is routed as usual
+
+#### Scenario: Any loopback address the proxy listens on
+
+- **GIVEN** a config with `listen = "127.0.0.2:8787"`, which is a loopback address and so valid
+- **WHEN** a request arrives with `Host: 127.0.0.2:8787`
+- **THEN** it is routed as usual
+
+### Requirement: A prefix alone is not a model
+
+The proxy SHALL reject a request whose `model` is exactly a provider's prefix, such as `local/`,
+with status 400 and an Anthropic-shaped error that names the prefix and says a model name must
+follow it. Nothing SHALL be sent to the provider and its key SHALL NOT be used.
+
+#### Scenario: Empty model name
+
+- **GIVEN** a provider with prefix `local/`
+- **WHEN** a request has `"model": "local/"`
+- **THEN** the client gets status 400 naming `local/`, and nothing is sent to the provider
 
 ### Requirement: Keep the path and query for routed requests
 
