@@ -61,9 +61,21 @@ example because the Keychain is still locked, the proxy still starts and tries a
 request for that provider arrives, at most once every 30 seconds. Until then those requests get a
 500 error.
 
-A key is read once and kept in memory. If you rotate it in the Keychain, restart the agent so the
-proxy reads the new one (see [Running at login](#running-at-login)):
-`launchctl kickstart -k gui/$(id -u)/dev.cc-local-proxy`.
+#### Changing or removing a key
+
+`add-generic-password` refuses to overwrite an item that already exists, so add `-U` to replace one.
+Delete an item with `delete-generic-password`:
+
+```sh
+security add-generic-password -U -s cc-local-proxy-bl -a "$USER" -w   # replace the key
+security delete-generic-password -s cc-local-proxy-bl                 # remove it
+cc-local-proxy check                                                  # see what the proxy would find
+```
+
+A key is read once and kept in memory, so after changing or removing one, restart the agent for the
+proxy to notice (see [Running at login](#running-at-login)):
+`launchctl kickstart -k gui/$(id -u)/dev.cc-local-proxy`. If you run the proxy by hand instead,
+stop it and start it again.
 
 ## Adding an adapter
 
