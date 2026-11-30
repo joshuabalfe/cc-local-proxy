@@ -103,3 +103,16 @@ async fn refuses_to_start_when_nothing_is_listening() {
     assert!(out.stderr.contains("launchctl kickstart"), "{}", out.stderr);
     assert_eq!(out.stdout, "", "claude must not have been started");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ignores_a_trailing_slash_on_the_proxy_url() {
+    let proxy = FakeUpstream::start(health(200)).await;
+    let out = run("trailing-slash", format!("{}/", proxy.url()), &[]).await;
+    assert_eq!(out.code, Some(0), "{}", out.stderr);
+    assert_eq!(
+        out.stdout.trim(),
+        format!("stub claude: base={} args=", proxy.url())
+    );
+    let seen = proxy.only_request();
+    assert_eq!(seen.path_and_query, "/health");
+}
