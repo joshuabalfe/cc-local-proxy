@@ -2,14 +2,14 @@
 
 ## 1. Scaffold
 
-- [ ] 1.1 Create the Cargo project (`cc-local-proxy`, binary, edition 2024) with an empty `main`,
+- [x] 1.1 Create the Cargo project (`cc-local-proxy`, binary, edition 2024) with an empty `main`,
       and verify `cargo build` succeeds
-- [ ] 1.2 Add `tokio`, `hyper`, `hyper-util`, `reqwest` (default features off; `rustls` and
+- [x] 1.2 Add `tokio`, `hyper`, `hyper-util`, `reqwest` (default features off; `rustls` and
       `stream` on; no decompression features), `serde`, `toml` and `serde_json`. Check each one's
       current release and pin it with `=x.y.z`. Verify `cargo tree -i openssl-sys` finds nothing,
       `cargo tree -e features -i reqwest` shows no gzip, brotli, deflate or zstd, and
       `Cargo.lock` is committed
-- [ ] 1.3 Update the Commands section of `AGENTS.md` with `cargo fmt --check`,
+- [x] 1.3 Update the Commands section of `AGENTS.md` with `cargo fmt --check`,
       `cargo clippy -- -D warnings` and `cargo test`, and verify all three pass on the scaffold
 
 ## 2. Config and keys
