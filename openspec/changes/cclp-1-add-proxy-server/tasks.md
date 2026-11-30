@@ -14,21 +14,21 @@
 
 ## 2. Config and keys
 
-- [ ] 2.1 Parse `config.toml` (`listen`, `[anthropic].url`, `[[provider]]` with `prefix`,
+- [x] 2.1 Parse `config.toml` (`listen`, `[anthropic].url`, `[[provider]]` with `prefix`,
       `adapter`, `url`, `auth`, `key`), defaulting `listen` to `127.0.0.1:8787` and treating a
       missing file as defaults. Verify with unit tests for a full config, an empty one and a
       missing file
-- [ ] 2.2 Validate the config, collecting every error: non-loopback `listen`, a duplicate prefix, a
+- [x] 2.2 Validate the config, collecting every error: non-loopback `listen`, a duplicate prefix, a
       prefix without a trailing `/`, an unknown adapter, `anthropic-compatible` without `url`, and
       a literal key. Verify each with a unit test, and check that no error message contains a key
       value
-- [ ] 2.3 Add the `KeySource` trait with Keychain (`/usr/bin/security find-generic-password -s … -w`)
+- [x] 2.3 Add the `KeySource` trait with Keychain (`/usr/bin/security find-generic-password -s … -w`)
       and environment implementations, and a redacting key type. Verify with unit tests using a fake
       source, and check that `format!("{:?}", key)` prints `<redacted>`
-- [ ] 2.4 Add per-provider key state with a 30-second on-demand retry driven by a `Clock` trait.
+- [x] 2.4 Add per-provider key state with a 30-second on-demand retry driven by a `Clock` trait.
       Verify the "Keychain unlocks after startup" and "Lookups are rate-limited" scenarios with a
       fake clock and no sleeping
-- [ ] 2.5 Add `config.example.toml` with the `local/`, `lms/` and `bl/` providers from the design,
+- [x] 2.5 Add `config.example.toml` with the `local/`, `lms/` and `bl/` providers from the design,
       with placeholder Keychain service names. Verify a test parses and validates it. Then add a
       README section on the config file and storing keys in the Keychain
       (`security add-generic-password -s <service> -a "$USER" -w`)
