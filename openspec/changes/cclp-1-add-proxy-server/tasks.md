@@ -91,7 +91,7 @@
 
 ## 6. Running at login
 
-- [ ] 6.1 Add `launchd/cc-local-proxy.plist.template` with the label `dev.cc-local-proxy`,
+- [x] 6.1 Add `launchd/cc-local-proxy.plist.template` with the label `dev.cc-local-proxy`,
       `RunAtLoad`, `KeepAlive`, a `ThrottleInterval` of 10 and log paths, using placeholders.
       Verify `plutil -lint` passes on a copy with the placeholders filled in
 - [ ] 6.2 Add `scripts/install-launchagent.sh` and `scripts/uninstall-launchagent.sh` as the design
