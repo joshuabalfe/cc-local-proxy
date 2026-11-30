@@ -2,6 +2,9 @@
   "name": "cc-local-proxy-tooling",
   "private": true,
   "description": "Development tooling only (OpenSpec). The proxy itself is Rust and has no Node dependency.",
+  "engines": {
+    "node": ">=22.20.0"
+  },
   "scripts": {
     "test": "node --test tools/*.test.mjs",
     "validate": "openspec validate --all"
