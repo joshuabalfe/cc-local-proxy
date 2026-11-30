@@ -112,7 +112,7 @@
 
 ## 8. Integration check
 
-- [ ] 8.1 Run `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`,
+- [x] 8.1 Run `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`,
       `node --test tools/*.test.mjs` and `tools/openspec validate --all --strict`, and verify all
       pass
 - [ ] 8.2 With the agent installed, run `claude -p` through the proxy once with an Anthropic model
