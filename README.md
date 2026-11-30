@@ -98,7 +98,8 @@ that list. Optionally add an example `[[provider]]` to [config.example.toml](con
 ## Using it from Claude Code
 
 Start the proxy (`cc-local-proxy`, or [at login](#running-at-login)), then start Claude Code with
-its base URL pointed at it:
+its base URL pointed at it (or use the [optional launcher](#optional-start-claude-code-only-when-the-proxy-is-healthy),
+which checks the proxy first):
 
 ```sh
 ANTHROPIC_BASE_URL=http://127.0.0.1:8787 claude
@@ -164,6 +165,63 @@ warnings, and `cc-local-proxy.out.log` is normally empty.
 **Keys:** use the Keychain. A launchd agent doesn't see your shell's environment variables, so a
 `key = { env = "..." }` only works if you add it to the plist's `EnvironmentVariables`, and that is
 stored in plain text. A Keychain item is read by the agent without a prompt.
+
+## Optional: start Claude Code only when the proxy is healthy
+
+If the proxy isn't running, `ANTHROPIC_BASE_URL=http://127.0.0.1:8787 claude` fails with connection
+errors. [scripts/claude-px.sh](scripts/claude-px.sh) checks `GET /health` first and starts Claude
+Code through the proxy only if it answers 200. Otherwise it explains what's wrong and exits without
+starting anything. It never silently falls back to a session that isn't using the proxy. Arguments
+pass straight through to `claude`. This step is optional: nothing else depends on it.
+
+Install it by linking it onto your `PATH`, from the repo folder:
+
+```sh
+mkdir -p ~/.local/bin   # or any folder already on your PATH
+ln -s "$PWD/scripts/claude-px.sh" ~/.local/bin/claude-px
+```
+
+or, if you prefer an alias, add this to `~/.zshrc`, with the path to your checkout:
+
+```sh
+alias claude-px='/path/to/cc-local-proxy/scripts/claude-px.sh'
+```
+
+Then use `claude-px` wherever you'd use `claude`, for example `claude-px --model bl/qwen3.8-max`.
+Plain `claude` is unchanged, so sessions you don't want on the proxy, such as work repos, stay off it.
+
+| The proxy is... | `claude-px` |
+| --------------- | ----------- |
+| healthy | starts Claude Code with `ANTHROPIC_BASE_URL` set for that session only |
+| not answering | says so, suggests `launchctl kickstart -k gui/$(id -u)/dev.cc-local-proxy`, exits 1 |
+| up with an invalid config | tells you to run `cc-local-proxy check`, exits 1 |
+
+It expects the default address. If your config sets a different `listen`, set `CLAUDE_PX_URL`, for
+example `CLAUDE_PX_URL=http://127.0.0.1:9000 claude-px`. It calls the `claude` found on your `PATH`,
+so an alias or function you've defined for `claude` isn't used.
+
+### Making `claude` itself use it
+
+If you want every `claude` you type to check the proxy first, alias the command to the script:
+
+```sh
+alias claude='/path/to/cc-local-proxy/scripts/claude-px.sh'
+```
+
+The shell expands aliases, not the script, so the script's own call to `claude` still finds the real
+binary on your `PATH`. Don't link the script as a file called `claude` ahead of the real one on
+`PATH` instead: it would call itself in a loop.
+
+Before you do, know that:
+
+- **It fails closed.** If the proxy isn't healthy, `claude` won't start in any repo until you fix
+  the proxy or skip the alias with `command claude`.
+- **It puts every session you start from that shell on the proxy, work repos included.** Only your
+  own Claude login traffic goes through, unchanged, and each request is logged as a one-line
+  summary. If some repos must never use the proxy, leave `claude` alone and use `claude-px` only
+  where you want it.
+- **It only applies to your interactive shell.** Claude Code started from an IDE, a script or
+  another shell skips the alias and talks to Anthropic directly, as before.
 
 ## Contributing
 
