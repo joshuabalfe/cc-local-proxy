@@ -74,6 +74,43 @@ provider kind touches exactly two files:
 Nothing else changes: the config validation, error messages and routing pick the adapter up from
 that list. Optionally add an example `[[provider]]` to [config.example.toml](config.example.toml).
 
+## Using it from Claude Code
+
+Start the proxy (`cc-local-proxy`, or [at login](#running-at-login)), then start Claude Code with
+its base URL pointed at it:
+
+```sh
+ANTHROPIC_BASE_URL=http://127.0.0.1:8787 claude
+```
+
+Your normal Claude login keeps working: requests for any model without a configured prefix go to
+Anthropic untouched. Switch models by name, and back again the same way:
+
+```
+/model local/qwen3-coder      # a provider with prefix "local/"
+/model bl/qwen3.8-max         # a provider with prefix "bl/"
+/model opus                   # back to Anthropic
+```
+
+Claude Code only sends its login to Anthropic. A provider gets only `content-type`, `accept`,
+`accept-encoding` and `anthropic-version` from Claude Code, plus its own key if it has one, so your
+session ID, machine details and credentials never reach it. Each request writes one line to stderr
+(time, method, path, model, route, status, duration), and never any header, body or key. Check
+`GET http://127.0.0.1:8787/health` to see the proxy is up and its config is valid.
+
+Things to know:
+
+- **Claude Code warns about the model name**, because it doesn't recognise `local/qwen3-coder`. It
+  then assumes a 1M-token context window, which is wrong for most local models. See
+  [Claude Code's model configuration](https://code.claude.com/docs/en/model-config) for how to give
+  it the real window, so it compacts at the right time.
+- **Subagents and background tasks stay on Anthropic.** Claude Code picks their models itself, so
+  only your main conversation follows `/model`. The log's `route=` field shows where each request
+  went.
+- **Switching mid-conversation can fail.** Moving from a Claude model to another provider sends
+  the conversation so far, including Claude's thinking blocks, and the provider may reject them.
+  Run `/clear`, or start a new session, when you switch.
+
 ## Contributing
 
 Changes are planned with [OpenSpec](https://github.com/Fission-AI/OpenSpec) and numbered

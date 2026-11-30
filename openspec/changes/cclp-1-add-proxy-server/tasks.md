@@ -47,29 +47,29 @@
 
 ## 4. Routing server
 
-- [ ] 4.1 Serve on the configured address, answer `GET /health` locally, and pass every other
+- [x] 4.1 Serve on the configured address, answer `GET /health` locally, and pass every other
       request to Anthropic untouched with streamed responses. Verify integration tests against a
       fake Anthropic: identical body bytes and credentials, `HEAD /api/hello` and a non-JSON body
       pass through, `/health` returns 200 without reaching upstream
-- [ ] 4.2 Add prefix routing with the longest match, model stripping, URL joining, the allowed
+- [x] 4.2 Add prefix routing with the longest match, model stripping, URL joining, the allowed
       header list and adapter auth. Verify integration tests for the routing scenarios: prefixed
       model, longest prefix, stripped model with other fields kept, base URL with a path,
       identifying headers dropped (session ID, `x-stainless-*`, `x-app`, `user-agent`,
       `anthropic-beta` and an unknown header), credentials swapped, and the local provider
       receiving no credentials
-- [ ] 4.3 Verify streaming and encoding: an integration test where a fake upstream sends
+- [x] 4.3 Verify streaming and encoding: an integration test where a fake upstream sends
       server-sent events with pauses, and the client receives the first chunk before the upstream
       finishes; and a test where a gzip response arrives with the same bytes and
       `content-encoding`
-- [ ] 4.4 Add the proxy's own errors: an Anthropic-shaped 502 for an unreachable upstream, 500 for
+- [x] 4.4 Add the proxy's own errors: an Anthropic-shaped 502 for an unreachable upstream, 500 for
       a missing key, upstream errors passed through, and a stream that fails part-way ending with a
       log line. Verify one integration test per scenario
-- [ ] 4.5 Add the invalid-config state: bind the config's `listen` if it's readable and loopback,
+- [x] 4.5 Add the invalid-config state: bind the config's `listen` if it's readable and loopback,
       otherwise `127.0.0.1:8787`; answer requests with the config error and `/health` with 503 and
       the error list; and log the errors once. Verify integration tests for a duplicate prefix with
       `listen = "127.0.0.1:<port>"`, which must keep that port, and for an invalid config with
       `listen = "0.0.0.0:9999"`, which must bind only `127.0.0.1:8787`
-- [ ] 4.6 Add the one-line request log. Verify a unit test of the format, and an integration test
+- [x] 4.6 Add the one-line request log. Verify a unit test of the format, and an integration test
       that checks a routed request's line holds the time, method, path without query, model, route,
       status and duration, and no header value, body content or key
 - [ ] 4.7 Add a README section on using the proxy from Claude Code:
