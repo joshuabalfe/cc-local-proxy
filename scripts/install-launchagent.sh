@@ -6,7 +6,6 @@
 set -eu
 
 LABEL="dev.cc-local-proxy"
-HEALTH_URL="http://127.0.0.1:8787/health"
 
 script_dir=$(cd "$(dirname "$0")" && pwd)
 template="$script_dir/../launchd/cc-local-proxy.plist.template"
@@ -24,6 +23,12 @@ case "$binary" in
     /*) ;;
     *) binary="$(pwd)/$binary" ;;
 esac
+
+# Ask the proxy where it listens, so a config with a custom `listen` is probed at the right
+# address. `check` prints a `listen: <addr>` line for a valid config and for an invalid one that
+# still has a loopback address; it only reads the config and keys.
+listen_addr=$("$binary" check 2> /dev/null | sed -n 's/^listen: //p' | head -n 1 || true)
+HEALTH_URL="http://${listen_addr:-127.0.0.1:8787}/health"
 
 # Escapes a value for use in the replacement half of a sed s||| command.
 escape() {

@@ -209,11 +209,23 @@ pub async fn start(
 
 /// Accepts connections until the task is dropped.
 pub async fn serve(listener: TcpListener, state: Arc<AppState>) {
+    let mut last_logged: Option<Instant> = None;
     loop {
-        let Ok((stream, _)) = listener.accept().await else {
-            // For example, out of file descriptors. Pause so a persistent error doesn't spin a core.
-            tokio::time::sleep(Duration::from_millis(100)).await;
-            continue;
+        let (stream, _) = match listener.accept().await {
+            Ok(accepted) => accepted,
+            Err(e) => {
+                // For example, out of file descriptors. Say so, but not on every retry, and pause
+                // so a persistent error doesn't spin a core.
+                let now = Instant::now();
+                if accept_error_due(last_logged, now) {
+                    last_logged = Some(now);
+                    (state.log)(&format!(
+                        "error: accepting a connection failed: {e}; retrying"
+                    ));
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                continue;
+            }
         };
         let state = state.clone();
         tokio::spawn(async move {
@@ -227,6 +239,13 @@ pub async fn serve(listener: TcpListener, state: Arc<AppState>) {
                 .await;
         });
     }
+}
+
+/// How often a repeated accept error is logged: the first one, then at most once a minute.
+const ACCEPT_LOG_INTERVAL: Duration = Duration::from_secs(60);
+
+fn accept_error_due(last_logged: Option<Instant>, now: Instant) -> bool {
+    last_logged.is_none_or(|at| now.duration_since(at) >= ACCEPT_LOG_INTERVAL)
 }
 
 fn full(bytes: impl Into<Bytes>) -> Body {
@@ -606,4 +625,17 @@ fn provider_key_states(state: &AppState) -> Vec<(String, &'static str)> {
             (provider.prefix.clone(), status)
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accept_errors_are_logged_once_a_minute() {
+        let now = Instant::now();
+        assert!(accept_error_due(None, now));
+        assert!(!accept_error_due(Some(now), now + Duration::from_secs(59)));
+        assert!(accept_error_due(Some(now), now + Duration::from_secs(60)));
+    }
 }

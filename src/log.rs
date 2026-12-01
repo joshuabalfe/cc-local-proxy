@@ -20,6 +20,7 @@ pub struct RequestLine<'a> {
     pub model: Option<&'a str>,
     /// The provider prefix, or `anthropic`.
     pub route: &'a str,
+    /// The response status, or 0 when the client went away before one was chosen.
     pub status: u16,
     pub duration: Duration,
     /// The upstream failed after the response had started.
@@ -49,6 +50,12 @@ fn clean(value: &str) -> String {
 
 pub fn format_line(line: &RequestLine) -> String {
     let path = line.path.split('?').next().unwrap_or("");
+    // 0 means no status was ever chosen, for example because the client went away first.
+    let status = if line.status == 0 {
+        "-".to_owned()
+    } else {
+        line.status.to_string()
+    };
     let mut out = format!(
         "{} {} {} model={} route={} status={} {}ms",
         rfc3339_utc(line.time),
@@ -56,7 +63,7 @@ pub fn format_line(line: &RequestLine) -> String {
         clean(path),
         clean(line.model.unwrap_or("-")),
         clean(line.route),
-        line.status,
+        status,
         line.duration.as_millis(),
     );
     if line.stream_failed {
@@ -152,5 +159,13 @@ mod tests {
         let out = format_line(&l);
         assert_eq!(out.lines().count(), 1);
         assert!(!out.contains('\u{1b}'));
+    }
+
+    #[test]
+    fn a_request_that_never_got_a_status_logs_a_dash() {
+        let mut l = line();
+        l.status = 0;
+        let out = format_line(&l);
+        assert!(out.contains(" status=- "), "{out}");
     }
 }
