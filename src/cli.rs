@@ -56,8 +56,10 @@ pub struct CheckReport {
 pub fn check(path: &Path, loaded: &Loaded, keys: &dyn KeySource) -> CheckReport {
     let mut text = String::new();
     match loaded {
-        Loaded::Invalid { errors, .. } => {
+        Loaded::Invalid { errors, listen } => {
             text.push_str(&format!("config {}: INVALID\n", path.display()));
+            // The address it answers on anyway, so a caller can still probe /health.
+            text.push_str(&format!("listen: {listen}\n"));
             for e in errors {
                 text.push_str(&format!("  error: {e}\n"));
             }
@@ -202,6 +204,12 @@ mod tests {
         assert!(report.text.contains("INVALID"));
         assert!(
             report.text.matches("error:").count() >= 3,
+            "{}",
+            report.text
+        );
+        // The address it will answer on, even though the config is invalid.
+        assert!(
+            report.text.contains("listen: 127.0.0.1:8787"),
             "{}",
             report.text
         );
