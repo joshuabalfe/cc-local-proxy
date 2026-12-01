@@ -42,8 +42,9 @@ key = { keychain = "cc-local-proxy-bl" }
 ```
 
 The config is invalid, and the proxy answers every request with an error, if `listen` isn't a
-loopback address, a prefix is repeated or doesn't end in `/`, an adapter is unknown,
-`anthropic-compatible` has no `url`, or a key is written inline.
+loopback address, a prefix is repeated or doesn't end in `/`, an adapter is unknown, a `url` isn't
+an absolute `http` or `https` URL, `anthropic-compatible` has no `url`, an `auth` style has no
+`key`, or a key is written inline.
 
 ### Keys
 
