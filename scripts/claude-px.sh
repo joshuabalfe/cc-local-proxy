@@ -8,9 +8,16 @@
 # set CLAUDE_PX_URL to match, for example CLAUDE_PX_URL=http://127.0.0.1:9000.
 url=${CLAUDE_PX_URL:-http://127.0.0.1:8787}
 url=${url%/}
-code=$(curl -s -m 2 -o /dev/null -w '%{http_code}' "$url/health")
+response=$(curl -s -m 2 -w '\n%{http_code}' "$url/health")
+code=$(printf '%s\n' "$response" | tail -n 1)
+body=$(printf '%s\n' "$response" | sed '$d')
 case $code in
     200)
+        case $body in
+            *'"status":"degraded"'*)
+                echo "claude-px: the proxy is up, but a provider key is missing. Run: cc-local-proxy check" >&2
+                ;;
+        esac
         ANTHROPIC_BASE_URL=$url exec claude "$@"
         ;;
     503)

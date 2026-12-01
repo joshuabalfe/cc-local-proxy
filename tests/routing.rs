@@ -133,17 +133,79 @@ async fn health_is_answered_locally() {
     let proxy = start_proxy(&anthropic_at(&anthropic.url()), MapKeys::new(&[])).await;
     let resp = client().get(proxy.url("/health")).send().await.unwrap();
     assert_eq!(resp.status(), 200);
-    assert_eq!(json_body(resp).await, json!({"status": "ok"}));
+    assert_eq!(
+        json_body(resp).await,
+        json!({"status": "ok", "providers": {}})
+    );
     assert!(anthropic.recorded().is_empty());
 }
-
-// ---- 4.2: prefix routing ----
 
 fn provider_config(prefix: &str, adapter: &str, url: &str, extra: &str) -> String {
     format!(
         "[[provider]]\nprefix = \"{prefix}\"\nadapter = \"{adapter}\"\nurl = \"{url}\"\n{extra}\n"
     )
 }
+
+#[tokio::test]
+async fn health_reports_each_providers_key_state() {
+    let upstream = FakeUpstream::ok().await;
+    let config = format!(
+        "{}{}{}",
+        provider_config("local/", "ollama", &upstream.url(), ""),
+        provider_config(
+            "bl/",
+            "anthropic-compatible",
+            &upstream.url(),
+            "key = { keychain = \"test-bl\" }"
+        ),
+        provider_config(
+            "lms/",
+            "lmstudio",
+            &upstream.url(),
+            "key = { keychain = \"item-that-is-not-there\" }"
+        ),
+    );
+    let proxy = start_proxy(
+        &config,
+        MapKeys::new(&[("test-bl", "provider-key-for-tests")]),
+    )
+    .await;
+
+    let resp = client().get(proxy.url("/health")).send().await.unwrap();
+    assert_eq!(resp.status(), 200);
+    let body = json_body(resp).await;
+    assert_eq!(body["status"], "degraded");
+    assert_eq!(body["providers"]["local/"], "no_key");
+    assert_eq!(body["providers"]["bl/"], "ok");
+    assert_eq!(body["providers"]["lms/"], "key_missing");
+    assert!(upstream.recorded().is_empty(), "health must stay local");
+}
+
+#[tokio::test]
+async fn health_picks_up_a_key_that_appears_later() {
+    let upstream = FakeUpstream::ok().await;
+    let config = provider_config(
+        "bl/",
+        "anthropic-compatible",
+        &upstream.url(),
+        "key = { keychain = \"test-bl\" }",
+    );
+    let keys = SwitchableKeys::new(KeyMode::NotFound);
+    let clock = ManualClock::new();
+    let proxy = start_proxy_with_clock(&config, keys.clone(), clock.clone()).await;
+
+    let body = json_body(client().get(proxy.url("/health")).send().await.unwrap()).await;
+    assert_eq!(body["status"], "degraded");
+    assert_eq!(body["providers"]["bl/"], "key_missing");
+
+    keys.set(KeyMode::Found);
+    clock.advance(Duration::from_secs(31));
+    let body = json_body(client().get(proxy.url("/health")).send().await.unwrap()).await;
+    assert_eq!(body["status"], "ok");
+    assert_eq!(body["providers"]["bl/"], "ok");
+}
+
+// ---- 4.2: prefix routing ----
 
 async fn post_model(proxy: &Proxy, model: &str) -> reqwest::Response {
     claude_code_headers(client().post(proxy.url("/v1/messages?beta=true")))

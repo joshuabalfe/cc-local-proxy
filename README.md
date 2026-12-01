@@ -118,7 +118,9 @@ Claude Code only sends its login to Anthropic. A provider gets only `content-typ
 `accept-encoding` and `anthropic-version` from Claude Code, plus its own key if it has one, so your
 session ID, machine details and credentials never reach it. Each request writes one line to stderr
 (time, method, path, model, route, status, duration), and never any header, body or key. Check
-`GET http://127.0.0.1:8787/health` to see the proxy is up and its config is valid.
+`GET http://127.0.0.1:8787/health` to see the proxy is up, its config is valid and each provider's
+key state: it answers `"status":"ok"`, or `"status":"degraded"` naming any provider whose key is
+missing.
 
 Things to know:
 
@@ -193,6 +195,7 @@ Plain `claude` is unchanged, so sessions you don't want on the proxy, such as wo
 | The proxy is... | `claude-px` |
 | --------------- | ----------- |
 | healthy | starts Claude Code with `ANTHROPIC_BASE_URL` set for that session only |
+| up but a provider key is missing | warns that `/health` is degraded, starts anyway |
 | not answering | says so, suggests `launchctl kickstart -k gui/$(id -u)/dev.cc-local-proxy`, exits 1 |
 | up with an invalid config | tells you to run `cc-local-proxy check`, exits 1 |
 
