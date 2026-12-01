@@ -346,7 +346,7 @@ async fn dispatch(
 
     if req.method() == Method::GET && req.uri().path() == "/health" {
         log.route = "health".into();
-        return finish(log, health(state));
+        return finish(log, health(state).await);
     }
 
     let (anthropic_base, providers) = match &state.mode {
@@ -555,12 +555,55 @@ fn credential_headers(
     Some((name, value))
 }
 
-fn health(state: &AppState) -> Response<Body> {
-    match &state.mode {
-        Mode::Ready { .. } => json_response(StatusCode::OK, serde_json::json!({"status": "ok"})),
-        Mode::ConfigInvalid { errors } => json_response(
+/// Answers the health check: the config's errors, or each provider's key state. Reports
+/// `degraded`, but still 200, when a key is missing, because the other routes keep working.
+async fn health(state: &Arc<AppState>) -> Response<Body> {
+    if let Mode::ConfigInvalid { errors } = &state.mode {
+        return json_response(
             StatusCode::SERVICE_UNAVAILABLE,
             serde_json::json!({"status": "config_invalid", "errors": errors}),
-        ),
+        );
     }
+    let state = state.clone();
+    // Looking a missing key up runs `security`, so keep it off the async runtime.
+    let states = tokio::task::spawn_blocking(move || provider_key_states(&state))
+        .await
+        .unwrap_or_default();
+    let degraded = states.iter().any(|(_, status)| *status == "key_missing");
+    let providers: serde_json::Map<String, serde_json::Value> = states
+        .into_iter()
+        .map(|(prefix, status)| (prefix, serde_json::Value::String(status.to_owned())))
+        .collect();
+    json_response(
+        StatusCode::OK,
+        serde_json::json!({
+            "status": if degraded { "degraded" } else { "ok" },
+            "providers": providers,
+        }),
+    )
+}
+
+/// Each provider's key state, with the same cached, rate-limited lookup a request does: `ok`,
+/// `key_missing` or `no_key`. Blocking: call from `spawn_blocking`.
+fn provider_key_states(state: &AppState) -> Vec<(String, &'static str)> {
+    let Mode::Ready { providers, .. } = &state.mode else {
+        return Vec::new();
+    };
+    providers
+        .iter()
+        .map(|provider| {
+            let status = match &provider.key {
+                None => "no_key",
+                // A lookup that panics leaves the provider unable to serve a request, just as a
+                // missing key does; the request path reports the panic in detail.
+                Some(key) => {
+                    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| key.get())) {
+                        Ok(Some(_)) => "ok",
+                        _ => "key_missing",
+                    }
+                }
+            };
+            (provider.prefix.clone(), status)
+        })
+        .collect()
 }

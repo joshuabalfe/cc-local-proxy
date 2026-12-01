@@ -105,6 +105,35 @@ async fn refuses_to_start_when_nothing_is_listening() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn warns_but_starts_when_a_provider_key_is_missing() {
+    let proxy = FakeUpstream::start(|_| {
+        FakeResponse::json(
+            200,
+            r#"{"providers":{"bl/":"key_missing"},"status":"degraded"}"#,
+        )
+    })
+    .await;
+    let out = run("degraded", proxy.url(), &["-p", "hello"]).await;
+    assert_eq!(out.code, Some(0), "{}", out.stderr);
+    assert!(
+        out.stderr.contains("provider key is missing"),
+        "{}",
+        out.stderr
+    );
+    assert!(
+        out.stderr.contains("cc-local-proxy check"),
+        "{}",
+        out.stderr
+    );
+    assert!(
+        out.stdout
+            .starts_with(&format!("stub claude: base={} args=-p hello", proxy.url())),
+        "{}",
+        out.stdout
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn ignores_a_trailing_slash_on_the_proxy_url() {
     let proxy = FakeUpstream::start(health(200)).await;
     let out = run("trailing-slash", format!("{}/", proxy.url()), &[]).await;
