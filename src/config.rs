@@ -161,6 +161,12 @@ pub fn parse(text: &str) -> Loaded {
                 "provider \"{prefix}\": the anthropic-compatible adapter needs a url"
             ));
         }
+        if let Some(url) = &raw.url
+            && !is_usable_url(url)
+        {
+            errors.push(format!("provider \"{prefix}\": url \"{url}\" {NOT_A_URL}"));
+        }
+        let has_key = raw.key.is_some();
         let auth = match raw.auth.as_deref() {
             None => None,
             Some("x-api-key") => Some(AuthStyle::XApiKey),
@@ -182,6 +188,11 @@ pub fn parse(text: &str) -> Loaded {
                 }
             },
         };
+        if auth.is_some() && !has_key {
+            errors.push(format!(
+                "provider \"{prefix}\": auth is set, so the provider needs a key"
+            ));
+        }
         providers.push(ProviderConfig {
             prefix,
             adapter: raw.adapter,
@@ -191,10 +202,17 @@ pub fn parse(text: &str) -> Loaded {
         });
     }
 
+    let anthropic_url = raw.anthropic.and_then(|a| a.url);
+    if let Some(url) = &anthropic_url
+        && !is_usable_url(url)
+    {
+        errors.push(format!("anthropic.url \"{url}\" {NOT_A_URL}"));
+    }
+
     if errors.is_empty() {
         Loaded::Valid(Config {
             listen,
-            anthropic_url: raw.anthropic.and_then(|a| a.url),
+            anthropic_url,
             providers,
         })
     } else {
@@ -208,6 +226,16 @@ pub fn parse(text: &str) -> Loaded {
 
 const KEY_HELP: &str = "keys must come from the Keychain or the environment: \
 key = { keychain = \"<service>\" } or key = { env = \"<NAME>\" }";
+
+const NOT_A_URL: &str = "isn't a URL like \"https://host/path\"";
+
+/// Whether `value` is an absolute `http` or `https` URL with a host. Parsed by the HTTP client's
+/// own URL type, so a value accepted here is one it can send to.
+fn is_usable_url(value: &str) -> bool {
+    reqwest::Url::parse(value).is_ok_and(|url| {
+        matches!(url.scheme(), "http" | "https") && url.host_str().is_some_and(|h| !h.is_empty())
+    })
+}
 
 /// Reads a `key` value without ever repeating it.
 fn key_ref(value: &toml::Value) -> Result<KeyRef, String> {
@@ -432,6 +460,69 @@ key = { env = "X_KEY" }
         };
         // The whole file doesn't parse, so the default is used.
         assert_eq!(listen, DEFAULT_LISTEN);
+    }
+
+    #[test]
+    fn provider_urls_must_be_absolute_http_urls() {
+        for url in [
+            "provider.example.com/apps/anthropic",
+            "ftp://provider.example.com",
+            "https://",
+        ] {
+            let e = errors(&format!(
+                "[[provider]]\nprefix = \"bl/\"\nadapter = \"anthropic-compatible\"\nurl = \"{url}\"\n"
+            ));
+            assert_eq!(e.len(), 1, "{url}: {e:?}");
+            assert!(
+                e[0].contains("\"bl/\"") && e[0].contains(url),
+                "{url}: {e:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn usable_provider_urls_are_accepted() {
+        for url in [
+            "https://host.example/apps/anthropic",
+            "http://127.0.0.1:11434",
+            "http://localhost:1234",
+        ] {
+            valid(&format!(
+                "[[provider]]\nprefix = \"x/\"\nadapter = \"anthropic-compatible\"\nurl = \"{url}\"\n"
+            ));
+        }
+    }
+
+    #[test]
+    fn anthropic_url_must_be_an_absolute_http_url() {
+        let e = errors("[anthropic]\nurl = \"api.anthropic.com\"\n");
+        assert_eq!(e.len(), 1);
+        assert!(
+            e[0].contains("anthropic.url") && e[0].contains("api.anthropic.com"),
+            "{e:?}"
+        );
+        let c = valid("[anthropic]\nurl = \"https://api.anthropic.com\"\n");
+        assert_eq!(
+            c.anthropic_url.as_deref(),
+            Some("https://api.anthropic.com")
+        );
+    }
+
+    #[test]
+    fn a_named_auth_style_needs_a_key() {
+        let e = errors(
+            "[[provider]]\nprefix = \"bl/\"\nadapter = \"anthropic-compatible\"\n\
+             url = \"https://host.example\"\nauth = \"bearer\"\n",
+        );
+        assert_eq!(e.len(), 1, "{e:?}");
+        assert!(e[0].contains("\"bl/\"") && e[0].contains("key"), "{e:?}");
+
+        valid(
+            "[[provider]]\nprefix = \"bl/\"\nadapter = \"anthropic-compatible\"\n\
+             url = \"https://host.example\"\nauth = \"bearer\"\nkey = { env = \"BL_API_KEY\" }\n",
+        );
+        // A provider with neither auth nor key is fine: it sends no credentials.
+        valid("[[provider]]\nprefix = \"local/\"\nadapter = \"ollama\"\n");
     }
 
     #[test]
